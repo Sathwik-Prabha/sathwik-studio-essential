@@ -1,0 +1,9 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Optional static build settings. See SECURITY.md for response header requirements.
+[build]
+  command = "npm run build && node phase6-static.mjs"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"

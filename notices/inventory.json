@@ -1,0 +1,212 @@
+[
+  {
+    "name": "@fontsource-variable/inter",
+    "version": "5.3.2",
+    "license": "OFL-1.1",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==",
+    "url": "https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.2.tgz"
+  },
+  {
+    "name": "@pdf-lib/standard-fonts",
+    "version": "1.0.0",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.md"
+    ],
+    "integrity": "sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==",
+    "url": "https://registry.npmjs.org/@pdf-lib/standard-fonts/-/standard-fonts-1.0.0.tgz"
+  },
+  {
+    "name": "@pdf-lib/upng",
+    "version": "1.0.1",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-dQK2FUMQtowVP00mtIksrlZhdFXQZPC+taih1q4CvPZ5vqdxR/LKBaFg0oAfzd1GlHZXXSPdQfzQnt+ViGvEIQ==",
+    "url": "https://registry.npmjs.org/@pdf-lib/upng/-/upng-1.0.1.tgz"
+  },
+  {
+    "name": "@types/react",
+    "version": "19.3.3",
+    "license": "MIT",
+    "scope": "Type declarations only",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==",
+    "url": "https://registry.npmjs.org/@types/react/-/react-19.3.3.tgz"
+  },
+  {
+    "name": "csstype",
+    "version": "3.2.4",
+    "license": "MIT",
+    "scope": "Type declarations only",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==",
+    "url": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz"
+  },
+  {
+    "name": "fflate",
+    "version": "0.8.4",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==",
+    "url": "https://registry.npmjs.org/fflate/-/fflate-0.8.4.tgz"
+  },
+  {
+    "name": "framer-motion",
+    "version": "15.0.2",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.md"
+    ],
+    "integrity": "sha512-/yY8W6Fkgno4UreORp3I/DzVa2IBCjMWEZ4/c0QdYApKpsBaVY1eRRVbLMh1DviJsZvl/hCDCkrjMGXec2dgsw==",
+    "url": "https://registry.npmjs.org/framer-motion/-/framer-motion-15.0.2.tgz"
+  },
+  {
+    "name": "gsap",
+    "version": "3.15.1",
+    "license": "Standard 'no charge' license: https://gsap.com/standard-license.",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "gsap-core.js",
+      "CSSPlugin.js"
+    ],
+    "integrity": "sha512-63yjWRFWj3QRP1UOuD8kcidCcy3nxb1mMRpwHr/xJRvPfm9GtWOXFAYUiL0ro1fgPq2nY53LR+98pAgy9BumBg==",
+    "url": "https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz"
+  },
+  {
+    "name": "lucide-react",
+    "version": "1.91.0",
+    "license": "ISC",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-v8ouIvdloBZ/EMVvyCNvQ9wipkMRlo0XKEotm8cQdquuZOwfhUdh8WFSdCJpejPrFGC6Pjv2PbFajRVH8oZ7Ug==",
+    "url": "https://registry.npmjs.org/lucide-react/-/lucide-react-1.91.0.tgz"
+  },
+  {
+    "name": "motion",
+    "version": "15.0.2",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.md"
+    ],
+    "integrity": "sha512-rMvRwalAK0f36b/6QJKeGQIPTJrkqt54+Nf2bXsxouavWMt7T+bRvWe7k43do1S+GXYWINNHkOuAUGRNXF5fhg==",
+    "url": "https://registry.npmjs.org/motion/-/motion-15.0.2.tgz"
+  },
+  {
+    "name": "motion-dom",
+    "version": "15.0.2",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.md"
+    ],
+    "integrity": "sha512-fFpgpfgrANJ7Xp+MY7USe//PCHPXMsWOq7udKFP0qhNLsv8+r/vTm3qTMQZL5NWKNtxBltDUNvIA2UZMFCql9g==",
+    "url": "https://registry.npmjs.org/motion-dom/-/motion-dom-15.0.2.tgz"
+  },
+  {
+    "name": "motion-utils",
+    "version": "15.0.0",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.md"
+    ],
+    "integrity": "sha512-n1UOgSR8ec3XouH9/QG9JCPYgnzzETEAYtbb1CzMHgm2n2hz+udAY30PzyecDOsSBd8Mh7ZdOq3VwyqQieAnFg==",
+    "url": "https://registry.npmjs.org/motion-utils/-/motion-utils-15.0.0.tgz"
+  },
+  {
+    "name": "pako",
+    "version": "1.0.11",
+    "license": "(MIT AND Zlib)",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE",
+      "lib/zlib/adler32.js",
+      "lib/zlib/constants.js",
+      "lib/zlib/crc32.js",
+      "lib/zlib/deflate.js",
+      "lib/zlib/gzheader.js",
+      "lib/zlib/inffast.js",
+      "lib/zlib/inflate.js",
+      "lib/zlib/inftrees.js",
+      "lib/zlib/messages.js",
+      "lib/zlib/trees.js",
+      "lib/zlib/zstream.js"
+    ],
+    "integrity": "sha512-4hLB8Py4zZce5s4yd9XzopqwVv/yGNhV1Bl8NTmCq1763HeK2+EwVTv+leGeL13Dnh2wfbqowVPXCIO0z4taYw==",
+    "url": "https://registry.npmjs.org/pako/-/pako-1.0.11.tgz"
+  },
+  {
+    "name": "pdf-lib",
+    "version": "1.17.1",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.md"
+    ],
+    "integrity": "sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==",
+    "url": "https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz"
+  },
+  {
+    "name": "react",
+    "version": "19.3.1",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==",
+    "url": "https://registry.npmjs.org/react/-/react-19.3.1.tgz"
+  },
+  {
+    "name": "react-dom",
+    "version": "19.3.1",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==",
+    "url": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz"
+  },
+  {
+    "name": "scheduler",
+    "version": "0.28.0",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==",
+    "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.28.0.tgz"
+  },
+  {
+    "name": "tslib",
+    "version": "1.14.1",
+    "license": "0BSD",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE.txt"
+    ],
+    "integrity": "sha512-Xni35NKzjgMrwevysHTCArtLDpPvye8zV/0E4EyYn43P7/7qvQwPh9BGkHewbMulVntbigmcT7rdX3BNo9wRJg==",
+    "url": "https://registry.npmjs.org/tslib/-/tslib-1.14.1.tgz"
+  }
+]

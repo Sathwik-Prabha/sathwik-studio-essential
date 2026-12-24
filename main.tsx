@@ -1,0 +1,1014 @@
+import { byteCount, SizeGuide, useSizes, estimateLine } from "./SizeGuide";
+import { Editor } from "./Editor";
+import { defaults, description, target, type Options } from "./settings";
+import { configure } from "./queue";
+import { createRoot } from "react-dom/client";
+import { useState, useEffect, useRef } from "react";
+import { MotionConfig, motion, animate } from "motion/react";
+import {
+  ShieldCheck,
+  CircleHelp,
+  SlidersHorizontal,
+  ArrowDownToLine,
+  Play,
+  ChevronRight,
+  Image as Picture,
+  FileText,
+  X,
+  RotateCcw,
+  Columns2,
+  CheckCircle2,
+  CircleAlert,
+  Zap,
+  Target,
+  Settings2,
+  ZoomIn,
+  ZoomOut,
+  LockKeyhole,
+  Info,
+  Minimize2,
+  ArrowRight,
+  FileArchive,
+  Sun,
+  Moon,
+  Trash2,
+} from "lucide-react";
+import { Stage, useReducedMotion } from "./Stage";
+import { Thumb, useURL } from "./Art";
+import {
+  add,
+  dispose,
+  archive,
+  useZip,
+  cancelArchive,
+  asset,
+  busy,
+  cancel,
+  display,
+  download,
+  isImage,
+  percent,
+  remove,
+  retry,
+  size,
+  start,
+  useJobs,
+  type Job,
+} from "./queue";
+import "@fontsource-variable/inter/index.css";
+import "./style.css";
+import "./controls.css";
+import "./studio.css";
+const info = [
+  {
+    name: "Images",
+    detail: "JPG, PNG, WebP",
+    Icon: Picture,
+    body: "Re-encoding can soften text, reduce colors and change profiles. JPEG orientation is applied to the pixels. Original EXIF, GPS and timestamps are not copied by the canvas encoder. Exact PNG keeps original pixels, profiles and metadata unless you choose to remove PNG text and time. This does not remove all private data. A center sample estimates encoded size. Screenshots and uneven detail can skew the estimate. Quality is an encoder setting, not a savings percentage. Still images only, up to 24 MP (12 MP for PNG) and 12,000 pixels per side.",
+  },
+  {
+    name: "Documents",
+    detail: "PDF",
+    Icon: FileText,
+    body: "PDF objects are repacked, raw streams are compressed and eligible RGB JPEG photos are re-encoded at your quality setting. Pages are never flattened. Document properties, links, comments and identifying information may remain. Large or complex structures can exceed safety limits. Signed, protected, interactive and specialist documents can be refused. No PDF/A or PDF/UA guarantee. Check scans before sharing. Optimized or text-only PDFs may stay the same size.",
+  },
+];
+function Savings({ value }: { value: number }) {
+  const played = useRef(false),
+    ref = useRef<HTMLSpanElement>(null),
+    reduced = useReducedMotion();
+  useEffect(() => {
+    if (reduced || played.current) {
+      if (ref.current) ref.current.textContent = display(value);
+      played.current = true;
+      return;
+    }
+    played.current = true;
+    const a = animate(0, value, {
+      duration: 0.66,
+      ease: "easeOut",
+      onUpdate: (v) => {
+        if (ref.current) ref.current.textContent = display(v);
+      },
+    });
+    return () => a.stop();
+  }, [value, reduced]);
+  return (
+    <span className="saved">
+      <ArrowDownToLine />
+      <span aria-hidden="true" ref={ref}>
+        {display(value)}
+      </span>
+      <span className="spoken">{display(value)} saved</span>
+    </span>
+  );
+}
+function Dimensions({ job }: { job: Job }) {
+  if (!job.out || !job.report?.before || !job.report.after) return null;
+  return (
+    <span>
+      {job.report.before} → {job.report.after}
+    </span>
+  );
+}
+function Comparison({ job }: { job: Job }) {
+  const [zoom, enlarge] = useState(false);
+  const [split, move] = useState(50),
+    left = useURL(job.file),
+    right = useURL(job.out!);
+  return (
+    <>
+      <h2>Compare images</h2>
+      <p>{job.file.name}</p>
+      <p>
+        <Dimensions job={job} />
+      </p>
+      <div className="inspection">
+        <span>Original</span>
+        <button aria-pressed={zoom} onClick={() => enlarge(!zoom)}>
+          {zoom ? <ZoomOut /> : <ZoomIn />}
+          {zoom ? "Fit image" : "2× center"}
+        </button>
+        <span>Compressed</span>
+      </div>
+      <div className={"compare" + (zoom ? " zoom" : "")}>
+        <div className="original">
+          <img src={left || undefined} alt="Original" />
+        </div>
+        <div
+          className="reveal"
+          style={{ clipPath: "inset(0 0 0 " + split + "%)" }}
+        >
+          <img src={right || undefined} alt="Compressed" />
+        </div>
+        <span style={{ left: split + "%" }}>
+          <Columns2 />
+        </span>
+        <input
+          aria-label="Before and after divider"
+          aria-valuetext={
+            split + "% original, " + (100 - split) + "% compressed"
+          }
+          type="range"
+          value={split}
+          onChange={(e) => move(+e.target.value)}
+        />
+      </div>
+      <div className="line">
+        <strong>Before · {size(job.file.size)}</strong>
+        <strong>After · {size(job.out!.size)}</strong>
+      </div>
+      <p className="compare-note">
+        {display(percent(job.file.size, job.out!.size))} saved · Drag the
+        divider or use the arrow keys.
+      </p>
+      <button
+        className="primary"
+        onClick={() => download(job.out!, job.out!.name)}
+      >
+        <ArrowDownToLine />
+        Download image
+      </button>
+    </>
+  );
+}
+function App() {
+  const [shared, share] = useState<Options>(defaults),
+    [editor, edit] = useState<{ job?: Job; initial: Options } | null>(null);
+  const [q, quality] = useState(75),
+    [limit, resize] = useState(false),
+    [drag, over] = useState(false),
+    [message, alert] = useState(""),
+    [modal, open] = useState<number | Job | null>(null),
+    [loading, load] = useState(false),
+    [comparing, compareFiles] = useState(false),
+    [archiveResult, setArchiveResult] = useState<{ batch: string } | null>(
+      null,
+    ),
+    zipState = useZip(),
+    zipping = zipState !== "idle",
+    [dark, theme] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      dispose();
+    },
+    [],
+  );
+  const input = useRef<HTMLInputElement>(null),
+    dialog = useRef<HTMLDialogElement>(null);
+  const jobs = useJobs(),
+    ready = jobs.filter((j) => j.state === "ready"),
+    running = jobs.some(busy),
+    checking = comparing || jobs.some((j) => j.state === "detect"),
+    finished = jobs.filter((j) => j.state === "done"),
+    outputs = finished.map((j) => j.out!),
+    fixed = running || loading || zipping || checking;
+  const total = jobs.reduce((n, j) => n + j.file.size, 0),
+    final = jobs.reduce((n, j) => n + (j.out || j.file).size, 0);
+  const saving = total ? percent(total, final) : 0;
+  const choose = () => {
+    if (!fixed) input.current?.click();
+  };
+  const sizes = useSizes(
+    ready,
+    shared,
+    running || checking || !!editor,
+    q,
+    limit,
+  );
+  const showSizes = ready.length > 0 && !checking && !running;
+  useEffect(() => {
+    if (modal !== null || editor) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [modal, editor]);
+  function closeDialog() {
+    edit(null);
+    open(null);
+  }
+  async function pick(files: File[], sampleRequest?: AbortController) {
+    if (!files.length || (request.current && request.current !== sampleRequest))
+      return;
+    const controller = sampleRequest ?? new AbortController();
+    request.current = controller;
+    compareFiles(true);
+    try {
+      const message = await add(files, controller.signal);
+      if (!controller.signal.aborted) alert(message);
+    } catch {
+      if (!controller.signal.aborted)
+        alert("Could not compare files. Select them again.");
+    } finally {
+      if (request.current === controller) {
+        compareFiles(false);
+        if (!sampleRequest) request.current = null;
+      }
+    }
+  }
+  async function samples() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    load(true);
+    try {
+      const files = await Promise.all(
+        ["Alpine.jpg", "Field notes.pdf"].map(async (name) => {
+          const r = await fetch(asset(name), { signal });
+          if (!r.ok) throw Error();
+          const blob = await r.blob();
+          return new File([blob], name, { type: blob.type });
+        }),
+      );
+      if (!signal.aborted) await pick(files, controller);
+    } catch {
+      if (signal.aborted) return;
+      alert(
+        "Sample files could not load. Try choosing files from this device.",
+      );
+    } finally {
+      if (request.current === controller) {
+        request.current = null;
+        load(false);
+      }
+    }
+  }
+  function batch() {
+    const batch = finished.map((j) => j.id + "." + j.attempt).join(",");
+    archive(outputs, (error) => {
+      if (!error) setArchiveResult({ batch });
+      alert(error);
+    });
+  }
+  const allDone =
+    outputs.length && ready.length === 0 && !running && !checking && !loading;
+  const label = running
+    ? jobs.some((j) => busy(j) && !j.out)
+      ? "Cancel compression"
+      : "Finishing…"
+    : allDone
+      ? outputs.length === 1
+        ? "Download file"
+        : "Download ZIP"
+      : checking
+        ? "Checking files…"
+        : loading
+          ? "Loading samples…"
+          : jobs.length && !ready.length
+            ? jobs.length >= 10
+              ? "Review files"
+              : "Choose more files"
+            : "Compress files";
+  const settled =
+    jobs.length > 0 && !ready.length && !running && !checking && !loading;
+  const missed = jobs.some((j) => j.report?.miss);
+  const aboveLimit = finished.filter((j) => j.report?.miss).length;
+  const complete = outputs.length === jobs.length && !missed;
+  const outputBytes = outputs.reduce((sum, file) => sum + file.size, 0);
+  function action() {
+    if (running) cancel();
+    else if (allDone)
+      outputs.length === 1 ? download(outputs[0], outputs[0].name) : batch();
+    else if (ready.length) {
+      start(q, limit, shared);
+      document.querySelector(".workspace")?.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+        block: "nearest",
+      });
+    } else if (jobs.length >= 10) {
+      document.querySelector(".queue")?.scrollIntoView({ block: "start" });
+    } else choose();
+  }
+  return (
+    <div
+      className={"app" + (dark ? " dark" : "")}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!fixed) over(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.relatedTarget) over(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        over(false);
+        if (!fixed) pick(Array.from(e.dataTransfer.files));
+        else alert("Finish or cancel this batch before adding more files.");
+      }}
+    >
+      <header>
+        <div className="wrap line">
+          <div className="brand">
+            <svg viewBox="0 0 40 40" aria-hidden>
+              <defs>
+                <linearGradient id="brand" x2=".25" y2="1">
+                  <stop stopColor="#59acff" />
+                  <stop offset="1" stopColor="#1155ed" />
+                </linearGradient>
+              </defs>
+              <rect
+                x="1"
+                y="1"
+                width="38"
+                height="38"
+                rx="12"
+                fill="url(#brand)"
+              />
+              <path
+                fill="white"
+                d="M10 19L17 10H32L25 19ZM8 30L15 21H30L23 30Z"
+              />
+            </svg>
+            <span>
+              Sathwik <b>Studio</b>
+            </span>
+          </div>
+          <div className="local">
+            <LockKeyhole /> Local processing
+          </div>
+          <button
+            className="help"
+            aria-label="How it works"
+            onClick={() => open(3)}
+          >
+            <CircleHelp />
+            <span>How it works</span>
+          </button>
+          <span className="divider" />
+          <button
+            className="theme"
+            title={dark ? "Light mode" : "Dark mode"}
+            onClick={() => theme(!dark)}
+            aria-label={dark ? "Light mode" : "Dark mode"}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+        </div>
+      </header>
+      <main className="wrap">
+        <div className="heading line">
+          <div>
+            <h1>File compressor</h1>
+            <p>Compress images and PDFs directly in your browser.</p>
+          </div>
+          <button
+            className="sample"
+            aria-label="Try sample files"
+            onClick={samples}
+            disabled={fixed || jobs.length >= 10}
+          >
+            <Play />
+            <span>
+              Try sample<span className="wide"> files</span>
+            </span>
+          </button>
+        </div>
+        <input
+          hidden
+          type="file"
+          multiple
+          accept=".jpg,.jpeg,.webp,.png,.pdf"
+          ref={input}
+          onChange={(e) => {
+            pick(Array.from(e.target.files || []));
+            e.target.value = "";
+          }}
+        />
+        {message && (
+          <div className="alert line" role="alert">
+            {message}
+            <button aria-label="Dismiss" onClick={() => alert("")}>
+              <X />
+            </button>
+          </div>
+        )}
+        <div className="workspace">
+          <Stage
+            {...{ jobs, drag, choose, saving, archiveResult }}
+            disabled={fixed || jobs.length >= 10}
+          />
+          <aside className={settled ? "results" : running ? "processing" : ""}>
+            {settled ? (
+              <div className="receipt" role="status">
+                <h2>
+                  {complete ? <CheckCircle2 /> : <CircleAlert />}
+                  {complete
+                    ? "Compression complete"
+                    : missed
+                      ? "Target missed"
+                      : outputs.length
+                        ? "Partial success"
+                        : jobs.some((j) => j.state === "error")
+                          ? "Compression failed"
+                          : jobs.some((j) => j.state === "cancel")
+                            ? "Compression canceled"
+                            : "Originals kept"}
+                </h2>
+                <p>
+                  {outputs.length} of {jobs.length} ready to download
+                </p>
+                {outputs.length > 0 && (
+                  <dl>
+                    <div>
+                      <dt>Originals in queue</dt>
+                      <dd>{size(total)}</dd>
+                    </div>
+                    <div>
+                      <dt>Downloads only</dt>
+                      <dd>{size(outputBytes)}</dd>
+                    </div>
+                    <div>
+                      <dt>Space saved</dt>
+                      <dd>
+                        {size(total - final)} · {display(saving)}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                <p>
+                  {aboveLimit
+                    ? aboveLimit +
+                      (aboveLimit === 1
+                        ? " download exceeds its target. "
+                        : " downloads exceed their targets. ")
+                    : !complete
+                      ? "Review the queue for details. "
+                      : ""}
+                  {outputs.length !== jobs.length
+                    ? "Only compressed files are included. "
+                    : ""}
+                  {jobs.some((j) => j.kind)
+                    ? "Retry a file to change its settings."
+                    : "Remove unsupported files and choose a valid input."}
+                </p>
+                {outputs.length > 1 && (
+                  <a
+                    className="single-link"
+                    href="#queue"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document
+                        .querySelector<HTMLButtonElement>(".queue .save")
+                        ?.focus();
+                    }}
+                  >
+                    Find individual downloads ↓
+                  </a>
+                )}
+              </div>
+            ) : (
+              <>
+                <h2>
+                  <SlidersHorizontal />
+                  Compression settings
+                </h2>
+                <fieldset disabled={fixed}>
+                  <legend className="modeTitle">Compression mode</legend>
+                  <div className="modeWrap">
+                    {shared.mode === "quick" ? (
+                      <Zap />
+                    ) : shared.mode === "target" ? (
+                      <Target />
+                    ) : (
+                      <Settings2 />
+                    )}
+                    <select
+                      aria-label="Compression mode"
+                      className="mode"
+                      value={shared.mode}
+                      onChange={(e) => {
+                        const mode = e.target.value as Options["mode"];
+                        if (mode === "quick") share(defaults);
+                        else edit({ initial: { ...shared, mode } });
+                      }}
+                    >
+                      <option value="quick">Quick compression</option>
+                      <option value="target">Target file size</option>
+                      <option value="advanced">Advanced settings</option>
+                    </select>
+                    <ChevronRight />
+                  </div>
+                  {shared.mode === "quick" ? (
+                    <>
+                      <div className="presetLabel">Compression level</div>
+                      <div
+                        className="presets"
+                        role="group"
+                        aria-label="Compression level"
+                      >
+                        {["Light", "Balanced", "Strong"].map((p, i) => {
+                          const selected = q === [90, 75, 45][i];
+                          return (
+                            <button
+                              key={p}
+                              aria-pressed={selected}
+                              onClick={() => quality([90, 75, 45][i])}
+                            >
+                              {selected && (
+                                <motion.i
+                                  transition={{
+                                    type: "spring",
+                                    stiffness: 400,
+                                    damping: 32,
+                                  }}
+                                  layoutId="active"
+                                />
+                              )}
+                              <span aria-hidden className="bars">
+                                {[0, 1, 2].map((n) => (
+                                  <span
+                                    key={n}
+                                    style={{ opacity: n <= i ? 1 : 0.28 }}
+                                  />
+                                ))}
+                              </span>
+                              {p}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {showSizes ? (
+                        <SizeGuide rows={sizes} />
+                      ) : (
+                        <div className="line quality">
+                          <label htmlFor="quality">Output quality</label>
+                          <span>{q}%</span>
+                        </div>
+                      )}
+                      <input
+                        id="quality"
+                        aria-label="Output quality"
+                        aria-valuetext={q + "% quality"}
+                        type="range"
+                        min="20"
+                        max="95"
+                        step="1"
+                        value={q}
+                        onChange={(e) => quality(+e.target.value)}
+                        style={{
+                          backgroundImage:
+                            "linear-gradient(to right,var(--blue) " +
+                            (q - 20) / 0.75 +
+                            "%,var(--track) 0)",
+                        }}
+                      />
+                      <div className="line ticks">
+                        <span>Smaller size</span>
+                        {showSizes ? (
+                          <b>Quality {q}%</b>
+                        ) : (
+                          <span>Higher quality</span>
+                        )}
+                      </div>
+                      <button
+                        className="option"
+                        role="switch"
+                        aria-checked={limit}
+                        onClick={() => resize(!limit)}
+                      >
+                        <span>
+                          Limit resolution
+                          <small>Cap images at 1920 px</small>
+                        </span>
+                        <b>
+                          <motion.i layout />
+                        </b>
+                      </button>
+                    </>
+                  ) : (
+                    <div className="overview">
+                      {showSizes &&
+                        sizes.some((r) => r.o.mode !== "target") && (
+                          <SizeGuide rows={sizes} />
+                        )}
+                      <h3>
+                        {target(shared)
+                          ? byteCount(shared.bytes) + " bytes"
+                          : "Custom compression"}
+                      </h3>
+                      <p>
+                        {target(shared)
+                          ? shared.strict
+                            ? "Strict maximum · oversize results withheld"
+                            : "Approximate · best effort may exceed target"
+                          : "Settings adapt to each format."}
+                      </p>
+                      <button onClick={() => edit({ initial: shared })}>
+                        Edit shared settings <ChevronRight />
+                      </button>
+                      <p>
+                        Use File settings in the queue to override one file.
+                        Only smaller results are offered.
+                      </p>
+                    </div>
+                  )}
+                </fieldset>
+              </>
+            )}
+            <button
+              className={"primary" + (running ? " stop" : "")}
+              disabled={
+                loading ||
+                (zipping && !running) ||
+                checking ||
+                !!(running && !jobs.some((j) => busy(j) && !j.out))
+              }
+              onClick={action}
+            >
+              {running ? <X /> : allDone ? <ArrowDownToLine /> : <Minimize2 />}
+              {zipping && !running
+                ? zipState === "queued"
+                  ? "ZIP queued"
+                  : "Preparing ZIP…"
+                : !jobs.length && !loading
+                  ? "Select files to compress"
+                  : label}
+            </button>
+          </aside>
+        </div>
+        {jobs.length > 0 ? (
+          <section className="queue" id="queue">
+            <div className="line">
+              <h2>
+                File queue <em>{jobs.length}</em>
+              </h2>
+              <span className="total">
+                {size(total)}
+                {saving > 0 && (
+                  <>
+                    {" "}
+                    <ArrowRight /> {size(final)}
+                  </>
+                )}
+              </span>
+              <button
+                className="clear"
+                onClick={() => {
+                  request.current?.abort();
+                  request.current = null;
+                  load(false);
+                  compareFiles(false);
+                  remove();
+                  alert("");
+                }}
+              >
+                <Trash2 />
+                Clear all
+              </button>
+            </div>
+            {jobs.some((j) => j.kind) && (
+              <details className="notes">
+                <summary>
+                  <Info />
+                  Quality and metadata may change
+                </summary>
+                <div className="spec" role="note">
+                  {jobs.some((j) => isImage(j)) && (
+                    <div>
+                      Re-encoding can soften text, change color and drop EXIF.
+                      Exact PNG keeps pixels and may retain personal data.
+                    </div>
+                  )}
+                  {jobs.some((j) => j.kind === "pdf") && (
+                    <div>
+                      Check scan detail. PDF properties and comments can remain.
+                      Use standard unsigned PDFs without forms.
+                    </div>
+                  )}
+                </div>
+              </details>
+            )}
+            {zipping && (
+              <div className="zip-status line">
+                <span role="status">
+                  {zipState === "queued" ? "ZIP queued" : "Preparing ZIP…"}
+                </span>
+                <button onClick={cancelArchive}>Cancel ZIP</button>
+              </div>
+            )}
+            {jobs.map((j) => (
+              <motion.div
+                className={"job " + j.state}
+                key={j.id}
+                initial={{ y: 8, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+              >
+                <div className="thumb" data-landing={j.id}>
+                  {j.kind ? <Thumb file={j.file} /> : <FileText />}
+                </div>
+                <div className="details">
+                  <strong title={j.file.name}>{j.file.name}</strong>
+                  <small>
+                    {j.kind && j.kind.toUpperCase() + " · "}
+                    {size(j.file.size)}
+                    {showSizes &&
+                      j.state === "ready" &&
+                      (j.custom ?? shared).mode !== "target" && (
+                        <>
+                          {" "}
+                          · {estimateLine(sizes.find((r) => r.j.id === j.id)!)}
+                        </>
+                      )}
+                    {j.state === "done" && (
+                      <>
+                        {" "}
+                        → <b>{size(j.out!.size)}</b> · Actual
+                      </>
+                    )}
+                  </small>
+                  {j.kind && (
+                    <div className="spec">
+                      {j.custom ? "Individual · " : ""}
+                      {description(
+                        j.options ?? j.custom ?? shared,
+                        j.kind,
+                        j.options ? j.q! : q,
+                        j.options ? !!j.capped : limit,
+                      )}
+                      {j.report?.after && (
+                        <div>
+                          <Dimensions job={j} />
+                        </div>
+                      )}
+                      {j.report && (
+                        <div>
+                          {j.out && j.options && !target(j.options) && (
+                            <>{byteCount(j.out.size)} B · </>
+                          )}
+                          {j.report.detail}
+                          {j.report.detail ? " · " : ""}
+                          {j.report.attempts}{" "}
+                          {j.report.attempts === 1 ? "pass" : "passes"}
+                        </div>
+                      )}
+                      {j.options && target(j.options) > 0 && j.report && (
+                        <strong className={j.report.miss ? "miss" : "hit"}>
+                          {j.report.miss ? "Target missed" : "Within target"}
+                          {j.out ? " · " + byteCount(j.out.size) + " B" : ""}
+                        </strong>
+                      )}
+                      {j.state === "ready" && (
+                        <button
+                          disabled={fixed}
+                          aria-label={"File settings for " + j.file.name}
+                          onClick={() =>
+                            edit({
+                              job: j,
+                              initial:
+                                j.custom ??
+                                (shared.mode === "quick"
+                                  ? {
+                                      ...defaults,
+                                      mode: "advanced",
+                                      imageQ: q,
+                                      pdfQ: q,
+                                      max: limit ? 1920 : 0,
+                                    }
+                                  : shared),
+                            })
+                          }
+                        >
+                          File settings <ChevronRight />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="status" role="status">
+                  {j.state === "done" ? (
+                    <>
+                      <Savings value={percent(j.file.size, j.out!.size)} />
+                      {j.report?.miss && (
+                        <small className="miss">Best effort</small>
+                      )}
+                    </>
+                  ) : (
+                    <span>
+                      {j.label}
+                      {busy(j) && j.n !== undefined && (
+                        <progress
+                          max="1"
+                          value={j.n}
+                          aria-label={j.file.name}
+                        />
+                      )}
+                      {j.n !== undefined
+                        ? " · " + Math.round(j.n * 100) + "%"
+                        : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="controls">
+                  {j.state === "done" && isImage(j) && (
+                    <button
+                      title="Compare"
+                      aria-label={"Compare " + j.file.name}
+                      onClick={() => open(j)}
+                    >
+                      <Columns2 />
+                    </button>
+                  )}
+                  {["cancel", "same", "error", "done"].includes(j.state) &&
+                    j.kind &&
+                    !running && (
+                      <button
+                        aria-label={"Retry " + j.file.name}
+                        disabled={zipping}
+                        title="Reset to try new settings"
+                        onClick={() => retry(j.id)}
+                      >
+                        <RotateCcw />
+                      </button>
+                    )}
+                  {j.state === "done" && (
+                    <motion.button
+                      initial={{ scale: 0.6 }}
+                      animate={{ scale: 1 }}
+                      className="save"
+                      aria-label={"Download " + j.file.name}
+                      title="Download"
+                      onClick={() => download(j.out!, j.out!.name)}
+                    >
+                      <ArrowDownToLine />
+                    </motion.button>
+                  )}
+                  <button
+                    disabled={comparing || (zipping && !busy(j))}
+                    title={busy(j) ? "Cancel" : "Remove"}
+                    aria-label={(busy(j) ? "Cancel " : "Remove ") + j.file.name}
+                    onClick={() => (busy(j) ? cancel(j.id) : remove(j.id))}
+                  >
+                    <X />
+                  </button>
+                </div>
+              </motion.div>
+            ))}
+            {outputs.length >= 2 && !allDone && (
+              <button disabled={zipping} onClick={batch}>
+                <FileArchive />
+                Download completed ZIP
+              </button>
+            )}
+          </section>
+        ) : (
+          <section className="formats">
+            <h2>Supported formats</h2>
+            <div className="cards">
+              {info.map(({ name, detail, Icon }, i) => (
+                <button key={name} onClick={() => open(i)}>
+                  <span className={"format f" + i}>
+                    {i === 1 ? (
+                      <Thumb file={paper} />
+                    ) : (
+                      <span className="landscape">
+                        <Picture />
+                      </span>
+                    )}
+                  </span>
+                  <span>
+                    {name}
+                    <small>{detail}</small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <footer>
+          <ShieldCheck />
+          Your files stay on this device. Nothing is uploaded.
+        </footer>
+      </main>
+      <dialog
+        ref={dialog}
+        onCancel={() => closeDialog()}
+        aria-label={
+          editor
+            ? editor.job
+              ? "File settings"
+              : "Shared settings"
+            : typeof modal === "object" && modal
+              ? "Compare images"
+              : "File compressor details"
+        }
+        onClick={(e) => {
+          if (e.target === dialog.current) closeDialog();
+        }}
+      >
+        <article>
+          <button
+            className="close"
+            aria-label="Close"
+            onClick={() => closeDialog()}
+          >
+            <X />
+          </button>
+          {editor && (
+            <Editor
+              {...editor}
+              jobs={ready}
+              save={(o) => {
+                if (editor.job) configure(editor.job.id, o);
+                else share(o);
+                edit(null);
+              }}
+              inherit={() => {
+                if (editor.job) configure(editor.job.id);
+                else share(defaults);
+                edit(null);
+              }}
+            />
+          )}
+          {modal !== null &&
+            (typeof modal === "object" ? (
+              <Comparison job={modal} />
+            ) : modal === 3 ? (
+              <>
+                <h2>How it works</h2>
+                <h3>1. Choose your files</h3>
+                <p>
+                  Drop up to 10 files here, or try the samples. Files are
+                  checked by their content. Processing happens in your browser.
+                </p>
+                <h3>2. Adjust and compress</h3>
+                <p>
+                  Strong favors smaller sizes. Light preserves more detail. The
+                  optional resolution cap scales the longest edge down to 1920
+                  pixels. Compression can remove metadata and reduce quality.
+                  Keep your originals.
+                </p>
+                <h3>3. Check your results</h3>
+                <p>
+                  Compare images using the split view. Download smaller results
+                  separately or together in a ZIP. Quick mode keeps the original
+                  unless a file shrinks by at least 1% and 100 bytes. If nothing
+                  shrinks, try stronger compression using the retry arrow.
+                  Clearing or reloading removes all results.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2>{info[modal].name}</h2>
+                <h3>{info[modal].detail}</h3>
+                <p>{info[modal].body}</p>
+              </>
+            ))}
+        </article>
+      </dialog>
+    </div>
+  );
+}
+const paper = new File([], "brief.pdf");
+const root = createRoot(document.getElementById("root")!);
+window.addEventListener("pagehide", (e) => {
+  if (!e.persisted) root.unmount();
+});
+root.render(
+  <MotionConfig reducedMotion="user">
+    <App />
+  </MotionConfig>,
+);

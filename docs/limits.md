@@ -1,0 +1,13 @@
+# File limits and privacy
+
+Choose up to ten still JPG, PNG, WebP or PDF files. The maximum is 50 MB per file and 100 MB combined in decimal units. Duplicate files are matched by content, even if renamed.
+
+Files are processed in your browser. No account, conversion upload, analytics or document history. A hosted page requests site assets and samples and the host may log connections. Local downloads, browser caching, extensions and OS storage are outside the app's control. Clear releases the queue, without guaranteeing secure deletion. Exact PNG can retain metadata and hidden RGB. Re-encoding can change colour profiles and applies image orientation. PDFs can retain authors, links, comments, private objects and metadata. Use trusted inputs. This tool does not disinfect documents.
+
+## Limits and maintenance
+
+Still images up to 12,000 px per side and 24 MP, PNG 12 MP. Large headers, inconsistent frames, animations and malformed images can fail. Browser decoders can tolerate some corruption. Exact PNG preserves dimensions. Compare transparency and colour in the intended viewer.
+
+Standard unsigned, unencrypted PDFs only. Keep original page objects, text and fonts. Only eligible plain RGB photographs are resampled. Check small print and scans. No archival or accessibility conformance claim. Forms, attachments, scripts, unsupported actions, named opening destinations, specialist filters and unusual structures can be rejected. No comprehensive detection of all active or malicious content.
+
+Worker-local pdf-lib 1.17.1 hooks in budget.ts bound parser decode buffer requests to 8 MiB each and 64 MiB cumulative growth, 250,000 parsed objects/tokens, 30,000 context assignments, depth 64 and 60,000 tree visits across retries and reopens. Requalify hooks on any parser or bundler change. Raw or simple Flate object and cross-reference streams only. Page content up to 64 MiB per validation with 1 KiB compressed input slices. At most 1,000 pages and 14,400 scaled units per side. Embedded images follow the 24 MP surface limit, with 16 MP per optimized JPEG and 120 MP aggregate optimization budget per pass. These conservative checks can reject valid files. They do not cap total browser memory, all parser allocations, thumbnails or native decoders. Try a smaller batch after a timeout or low-memory failure. One or two scheduled workers, exclusive large jobs from 10 MB. Encoding and archive deadlines are 180 seconds after dispatch.

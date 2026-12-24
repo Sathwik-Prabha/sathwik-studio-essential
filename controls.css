@@ -1,0 +1,204 @@
+.modeTitle {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mode,
+.editor select,
+.editor input[type="number"] {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  width: 100%;
+  height: 39px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 0 9px;
+}
+.mode {
+  font-weight: 600;
+  cursor: pointer;
+}
+aside fieldset {
+  margin-top: 17px;
+}
+.overview p,
+.spec,
+.editor p {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--mute);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.overview button,
+.spec button,
+.apply button:first-child {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--blue);
+  min-height: 32px;
+  gap: 2px;
+}
+.spec {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.spec button {
+  display: flex;
+  font-size: 12px;
+}
+.spec svg,
+.overview svg {
+  width: 15px;
+}
+.spec .miss,
+.spec .hit {
+  white-space: normal;
+  font-weight: 700;
+}
+.miss {
+  color: #ac420c;
+}
+.dark .miss {
+  color: #ffba87;
+}
+.hit {
+  color: #12754e;
+}
+.dark .hit {
+  color: #76dfac;
+}
+.editor {
+  font-size: 14px;
+}
+.editor h2 {
+  padding-right: 30px;
+}
+.editor .modes,
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.editor .modes {
+  margin: 20px 0 12px;
+}
+.editor .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.editor button[aria-pressed] {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-height: 38px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.editor button[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+  border-color: currentColor;
+}
+.editor label {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  font-weight: 550;
+  font-size: 13px;
+  min-width: 0;
+}
+.editor label.check {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  min-height: 28px;
+}
+.check input {
+  accent-color: var(--blue);
+  width: 17px;
+  height: 17px;
+}
+.editor details {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.editor summary {
+  cursor: pointer;
+  font-weight: 650;
+  line-height: 28px;
+}
+.editor .apply {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  bottom: -1px;
+  background: var(--panel);
+  padding: 14px 0;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  gap: 10px;
+}
+.editor .primary {
+  width: auto;
+  margin: 0;
+  padding: 0 18px;
+  height: 44px;
+  font-size: 14px;
+}
+dialog:has(.editor) {
+  max-height: 88dvh;
+  scroll-padding-bottom: 80px;
+}
+article:has(.editor) {
+  padding-bottom: 4px;
+}
+@media (max-width: 600px) {
+  article:has(.editor) {
+    padding: 22px 16px 0;
+  }
+  .editor label,
+  .editor .apply button,
+  .editor button[aria-pressed] {
+    font-size: 12px;
+  }
+  .editor .primary {
+    padding: 0 12px;
+  }
+  .job:has(.spec) .spec {
+    font-size: 11px;
+  }
+  .details:has(.spec) {
+    overflow-wrap: anywhere;
+  }
+  .spec button {
+    min-height: 36px;
+  }
+  .job:has(.spec) .status {
+    grid-column: 1/-1;
+    overflow-wrap: anywhere;
+  }
+}
+
+.editor .chips:has(:nth-child(6)) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.editor .chips:has(:nth-child(6)) button {
+  padding: 5px;
+}
+@media (min-width: 610px) {
+  .editor .chips:has(:nth-child(6)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.editor p:empty {
+  display: none;
+}

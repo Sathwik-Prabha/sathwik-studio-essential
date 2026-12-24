@@ -1,0 +1,59 @@
+# Sathwik Studio Essential
+
+Compress still images and PDFs in your browser. Try the two built-in illustrations, compare an image side by side, then save files individually or as a ZIP. The portable HTML also works without a connection.
+
+![Desktop view of the compressor](docs/desktop.png)
+
+## Choose a workflow
+
+| Mode | When to use it |
+| --- | --- |
+| Quick | Start with Balanced for a smaller copy at the original resolution. |
+| Advanced | Set image dimensions and quality, preserve PNG pixels or tune PDF image quality. Override settings per file. |
+| Target | Set a byte budget per file. Strict withholds results over budget. Approximate can offer a smaller file marked **Target missed**. |
+
+Exact PNG keeps original dimensions. Image size estimates use a sample. Actual results appear after encoding. Optimized inputs may have no smaller version. Keep your originals.
+
+![Two sample outputs with individual and ZIP download options](docs/result.png)
+
+[Phone layout](docs/mobile.png) · [Supported files and processing limits](docs/limits.md) · [Sample provenance](docs/assets.md) · [Security](SECURITY.md)
+
+## Run locally
+
+Use Node.js 24 and npm. From the repository root run
+
+```sh
+npm ci
+npm run build
+node phase6-static.mjs
+node preview.mjs
+```
+
+Open [the local preview](http://127.0.0.1:5881/). The preview serves only the built files on loopback. For development use `npm run dev`. Build the portable version in a second terminal with
+
+```sh
+npm run offline
+npm run verify:notices
+```
+
+Open `Sathwik-Compressor.html` directly. Keep the notices with both distributions. The browser has to support workers, canvas image encoders and local downloads. WebGL 2 is optional. A static indicator takes over when it is unavailable.
+
+## Verify
+
+Use Node 24 with an installed desktop Chrome or Edge. Keep the preview running. PowerShell example
+
+```powershell
+$env:URL = 'http://127.0.0.1:5881/'
+$env:CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+$env:EVIDENCE = 'evidence/local'
+npm test
+npm run test:hosted
+```
+
+The suites run sequentially. They cover offline downloads, ZIP contents, duplicates, limits, retries, cancellation, strict and approximate budgets, subdirectory hosting, keyboard and reduced motion. The exact byte and JPEG hash fixtures were measured with Windows Chrome 159. Encoder versions can change results. Investigate deviations before updating expectations. For the animation tests enable WebGL 2. The size boundary suite uses padded files for queue admission and tests decoded pixel limits separately.
+
+## Privacy and distribution
+
+Compression runs locally. A hosted visit loads application assets, and trying the examples loads the samples. A host can log those requests. No account or analytics is required. Downloads, browser caches, extensions and file metadata remain under your control. Use trusted files.
+
+Package metadata declares ISC. Third-party code and fonts keep their own terms. See [notices](notices/THIRD-PARTY.txt) and [inventory](notices/inventory.json). See [contribution notes](CONTRIBUTING.md) before submitting changes.

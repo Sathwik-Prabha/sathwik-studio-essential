@@ -1,0 +1,508 @@
+import "./budget";
+import {
+  checkTrailer,
+  checkPageStreams,
+  inspectPages,
+  checkReference,
+  verifyPDF,
+  plainJPEG,
+} from "./preservation";
+import { target, defaults, type Options, type Report } from "./settings";
+import { png, exactPNG, checkedPNG } from "./png";
+import {
+  PDFDocument,
+  PDFName,
+  PDFString,
+  PDFHexString,
+  PDFRawStream,
+  PDFDict,
+  PDFArray,
+  PDFNumber,
+} from "pdf-lib";
+import { Zip, ZipPassThrough, zlibSync } from "fflate";
+// Blob construction already snapshots its input. Avoid a second full buffer copy.
+function asBytes(bytes: Uint8Array) {
+  return bytes.buffer instanceof ArrayBuffer
+    ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+    : bytes.slice();
+}
+const send = (data: object) => self.postMessage(data);
+const progress = (label: string, n?: number) => send({ label, n });
+import { fail, identify, mime, validateImageHeader } from "./detect";
+async function picture(
+  file: Blob,
+  q: number,
+  kind: string,
+  limit: boolean,
+  estimate = false,
+  embedded = false,
+  o = defaults,
+  ratio = 1,
+  report?: Report,
+) {
+  if (!embedded) progress("Reading image");
+  const bitmap = await createImageBitmap(file, {
+    imageOrientation: "from-image",
+  });
+  const { width: w, height: h } = bitmap;
+  if (
+    w * h > (kind === "png" ? 12000000 : 24000000) ||
+    Math.max(w, h) > 12000
+  ) {
+    bitmap.close();
+    fail("Image exceeds 24 MP or 12,000 px");
+  }
+  // Use only the decoded candidate as the source of completed dimensions.
+  async function verified(result: Blob, width: number, height: number) {
+    progress("Checking image");
+
+    const check = await createImageBitmap(result);
+    try {
+      if (check.width !== width || check.height !== height)
+        fail("Invalid output dimensions");
+      if (report) {
+        report.before = w + "×" + h;
+        report.after = check.width + "×" + check.height;
+      }
+      return result;
+    } finally {
+      check.close();
+    }
+  }
+  if (kind === "png" && o.pngExact) {
+    bitmap.close();
+    return verified(await exactPNG(await checkedPNG(file), o.strip), w, h);
+  }
+  const max = embedded ? o.pdfMax : limit ? 1920 : o.max;
+  const x = embedded ? 0 : o.width,
+    y = embedded ? 0 : o.height;
+  const scale = Math.min(
+    1,
+    max ? max / Math.max(w, h) : 1,
+    x ? x / w : 1,
+    y ? y / h : 1,
+  );
+  const free = !embedded && !o.lock;
+  const width = Math.max(
+      1,
+      Math.round((free ? Math.min(w, x || w) : w * scale) * ratio),
+    ),
+    height = Math.max(
+      1,
+      Math.round((free ? Math.min(h, y || h) : h * scale) * ratio),
+    );
+  const cw = estimate ? Math.min(width, 512) : width,
+    ch = estimate ? Math.min(height, 512) : height;
+  const canvas = new OffscreenCanvas(cw, ch),
+    ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(
+    bitmap,
+    Math.floor((cw - width) / 2),
+    Math.floor((ch - height) / 2),
+    width,
+    height,
+  );
+  bitmap.close();
+  if (!embedded) progress("Encoding pixels");
+  const result =
+    kind === "png"
+      ? png(ctx, cw, ch, q, (n) =>
+          n === 1 ? progress("Writing PNG") : progress("Filtering rows", n),
+        )
+      : await canvas.convertToBlob({ type: mime[kind], quality: q / 100 });
+  canvas.width = canvas.height = 1;
+  if (result.type !== mime[kind])
+    fail("Encoder unavailable. Try current Chrome or Edge.");
+  if (estimate)
+    send({ estimate: Math.round((result.size * width * height) / (cw * ch)) });
+  return embedded || estimate ? result : verified(result, width, height);
+}
+async function documentFile(file: File, q: number, o: Options, report: Report) {
+  progress("Parsing PDF");
+  const input = await file.arrayBuffer();
+  // Include unreferenced earlier revisions and direct dictionaries.
+  const decoder = new TextDecoder("latin1");
+  for (let i = 0; i < input.byteLength; i += 65536) {
+    const text = decoder.decode(
+      new Uint8Array(input, i, Math.min(input.byteLength - i, 65636)),
+    );
+    if (/\/ByteRange\b|\/DocMDP\b|\/Sig\b/.test(text))
+      fail("Signed PDFs are skipped to protect signatures");
+  }
+  checkTrailer(input);
+  const doc = await PDFDocument.load(input, {
+    throwOnInvalidObject: true,
+    ignoreEncryption: true,
+    updateMetadata: false,
+  });
+  if (doc.isEncrypted) fail("Encrypted PDF. Supply an unlocked copy.");
+  const all = doc.context.enumerateIndirectObjects(),
+    name = PDFName.of;
+  const objects = all.filter(([, o]) => o instanceof PDFRawStream);
+  inspectPages(doc);
+  await checkPageStreams(doc);
+  const seen = new WeakSet<object>();
+  function guard(obj: unknown, depth = 0) {
+    checkReference(doc, obj);
+    if (
+      !(
+        obj instanceof PDFDict ||
+        obj instanceof PDFArray ||
+        obj instanceof PDFRawStream
+      ) ||
+      seen.has(obj)
+    )
+      return;
+    if (depth > 64) fail("Complex PDF structure unsupported");
+    seen.add(obj);
+    if (obj instanceof PDFRawStream) return guard(obj.dict, depth + 1);
+    if (obj instanceof PDFArray) {
+      for (const item of obj.asArray()) guard(item, depth + 1);
+      return;
+    }
+    for (const [k, item] of obj.entries()) {
+      checkReference(doc, item);
+      const v = doc.context.lookup(item);
+      const key = k.decodeText();
+      if (key === "A" && v instanceof PDFDict) {
+        const action = String(v.lookup(name("S")));
+        if (v.has(name("Next")) || !["/URI", "/GoTo"].includes(action))
+          fail("Unsupported PDF action");
+        if (action === "/URI") {
+          const uri = v.lookup(name("URI"));
+          if (
+            !(uri instanceof PDFString || uri instanceof PDFHexString) ||
+            !/^(https?:\/\/|mailto:)/i.test(uri.decodeText())
+          )
+            fail("Unsupported link");
+        }
+      }
+      if (key === "OpenAction" && obj !== doc.catalog)
+        fail("Unexpected PDF opening action.");
+      if (
+        ["ByteRange", "DocMDP", "Perms"].includes(key) ||
+        (v instanceof PDFName &&
+          ["Sig", "DocTimeStamp"].includes(v.decodeText()))
+      )
+        fail("Signed PDFs are skipped to protect signatures");
+      if (
+        [
+          "EF",
+          "XFA",
+          "JavaScript",
+          "JS",
+          "AA",
+          "RichMedia",
+          "3D",
+          "EmbeddedFile",
+          "FileAttachment",
+          "AF",
+          "Launch",
+          "OCProperties",
+          "Collection",
+          "OutputIntents",
+          "EmbeddedFiles",
+          "RichMediaContent",
+          "AcroForm",
+        ].includes(key)
+      )
+        fail("Specialist PDF or form unsupported. Use a standard copy.");
+      if (
+        v instanceof PDFName &&
+        [
+          "EmbeddedFile",
+          "Filespec",
+          "GoToE",
+          "ImportData",
+          "Rendition",
+          "Launch",
+          "RichMedia",
+          "3D",
+          "FileAttachment",
+          "Movie",
+          "Sound",
+          "Redact",
+          "Widget",
+          "JavaScript",
+          "GoToR",
+          "SubmitForm",
+        ].includes(v.decodeText())
+      )
+        fail("Interactive or specialist PDF. Export a standard copy.");
+      guard(item, depth + 1);
+    }
+  }
+  for (const [, obj] of all) guard(obj);
+  const layout = (d: PDFDocument) =>
+    JSON.stringify(
+      d
+        .getPages()
+        .map((p) => [
+          p.ref.toString(),
+          p.getMediaBox(),
+          p.getCropBox(),
+          p.getRotation().angle,
+          p.node.Annots()?.size(),
+        ]),
+    );
+  const originalLayout = layout(doc);
+  let optimized = 0;
+  let pixels = 0;
+  for (let i = 0; i < objects.length; i++) {
+    const [ref, raw] = objects[i],
+      s = raw as PDFRawStream,
+      d = s.dict;
+    const value = (key: string) => String(d.get(name(key)));
+    const filter = d.lookup(name("Filter"));
+    if (String(d.lookup(name("Subtype"))) === "/Image") {
+      const w = Number(String(d.lookup(name("Width")))),
+        h = Number(String(d.lookup(name("Height"))));
+      if (
+        !Number.isSafeInteger(w) ||
+        !Number.isSafeInteger(h) ||
+        Math.min(w, h) < 1 ||
+        Math.max(w, h) > 12000 ||
+        w * h > 24000000
+      )
+        fail("PDF image exceeds safe dimensions");
+      if (
+        String(filter) === "/DCTDecode" ||
+        (filter instanceof PDFArray &&
+          filter.size() === 1 &&
+          String(filter.lookup(0)) === "/DCTDecode")
+      ) {
+        const header = await validateImageHeader(
+          new Blob([asBytes(s.contents.subarray(0, 1048576))]),
+          "jpg",
+        );
+        if (header.w !== w || header.h !== h)
+          fail("Inconsistent PDF photograph dimensions");
+      }
+    }
+    let bytes: Uint8Array | undefined;
+    if (
+      value("Subtype") === "/Image" &&
+      (value("Filter") === "/DCTDecode" ||
+        (filter instanceof PDFArray &&
+          filter.size() === 1 &&
+          String(filter.get(0)) === "/DCTDecode")) &&
+      value("ColorSpace") === "/DeviceRGB" &&
+      value("BitsPerComponent") === "8" &&
+      !d.has(name("Decode")) &&
+      !d.has(name("Mask")) &&
+      !d.has(name("SMask")) &&
+      !d.has(name("SMaskInData")) &&
+      !d.has(name("DecodeParms")) &&
+      s.contents.length > 8000 &&
+      plainJPEG(s.contents) &&
+      Number(value("Width")) * Number(value("Height")) <= 16000000
+    ) {
+      try {
+        const blob = new Blob([asBytes(s.contents)], { type: "image/jpeg" });
+        if ((pixels += +value("Width") * +value("Height")) > 120000000)
+          continue;
+        const dimensions = await createImageBitmap(blob);
+        const safe =
+          dimensions.width === +value("Width") &&
+          dimensions.height === +value("Height");
+        dimensions.close();
+        if (!safe) continue;
+        const out = await picture(blob, q, "jpg", false, false, true, o);
+        const bmp = await createImageBitmap(out);
+        if (out.size < s.contents.length) {
+          bytes = new Uint8Array(await out.arrayBuffer());
+          d.set(name("Width"), PDFNumber.of(bmp.width));
+          d.set(name("Height"), PDFNumber.of(bmp.height));
+          optimized++;
+        }
+        bmp.close();
+      } catch {
+        /* Keep streams which cannot be decoded safely. */
+      }
+    } else if (
+      value("Type") !== "/Metadata" &&
+      !d.has(name("Filter")) &&
+      !d.has(name("DecodeParms")) &&
+      s.contents.length > 128
+    ) {
+      const packed = zlibSync(s.contents, { level: 9 });
+      if (packed.length + 25 < s.contents.length) {
+        bytes = packed;
+        d.set(name("Filter"), name("FlateDecode"));
+      }
+    }
+    if (bytes && bytes.length < s.contents.length)
+      doc.context.assign(ref, PDFRawStream.of(d, bytes));
+    if (i % Math.max(1, Math.floor(objects.length / 100)) === 0)
+      progress("Optimizing streams", (i + 1) / objects.length);
+  }
+  progress("Rebuilding PDF");
+  const result = await doc.save({
+    useObjectStreams: true,
+    updateFieldAppearances: false,
+  });
+  if (layout(await verifyPDF(doc, result)) !== originalLayout)
+    fail("PDF page structure changed");
+  report.detail =
+    doc.getPageCount() + " page(s) · " + optimized + " JPEG(s) optimized";
+  return new Blob([asBytes(result)], { type: "application/pdf" });
+}
+// Allow trailing NUL padding without accepting a thumbnail EOI inside EXIF.
+async function checkJPEGEnd(file: Blob) {
+  let end = file.size;
+  while (end > 0) {
+    const start = Math.max(0, end - 1024 * 1024);
+    const chunk = new Uint8Array(await file.slice(start, end).arrayBuffer());
+    let i = chunk.length - 1;
+    while (
+      i >= 0 &&
+      (chunk[i] === 0 ||
+        chunk[i] === 10 ||
+        chunk[i] === 13 ||
+        chunk[i] === 32 ||
+        chunk[i] === 9)
+    )
+      i--;
+    if (i >= 0) {
+      const prev =
+        i > 0
+          ? chunk[i - 1]
+          : start
+            ? new Uint8Array(
+                await file.slice(start - 1, start).arrayBuffer(),
+              )[0]
+            : 0;
+      if (chunk[i] === 217 && prev === 255) return;
+      break;
+    }
+    end = start;
+  }
+  fail("Incomplete JPEG or extra data. Export a fresh photograph.");
+}
+async function optimize(
+  file: File,
+  kind: string,
+  o: Options,
+  q: number,
+  limit: boolean,
+) {
+  const report: Report = { attempts: 0 };
+  const goal = target(o),
+    pdf = kind === "pdf",
+    exact = kind === "png" && o.pngExact;
+  if (kind === "png" && !exact) await checkedPNG(file);
+  if (kind === "jpg") await checkJPEGEnd(file);
+  const ceiling = goal ? 95 : q;
+  let best: Blob | undefined;
+  {
+    let low = pdf ? o.pdfQ : o.imageQ,
+      high = ceiling;
+    let ratio = 1,
+      quality = goal ? low : q;
+    // Always test the authorized floor before refining toward higher quality.
+    const budget = !goal || exact ? 1 : pdf ? 4 : 6;
+    for (let i = 0; i < budget; i++) {
+      const info: Report = { attempts: ++report.attempts };
+      progress(
+        "Pass " +
+          info.attempts +
+          " · " +
+          (exact ? "checking pixels" : "quality " + quality),
+      );
+      const candidate = pdf
+        ? await documentFile(file, quality, o, info)
+        : await picture(
+            file,
+            quality,
+            kind,
+            limit,
+            false,
+            false,
+            o,
+            ratio,
+            info,
+          );
+      if (!candidate.size) fail("Empty result");
+      const hit = goal && candidate.size <= goal && candidate.size < file.size;
+      if (!best || hit || candidate.size < best.size) {
+        best = candidate;
+        const attempts = report.attempts;
+        Object.assign(report, info, { attempts });
+        if (!exact)
+          report.detail = [info.detail, "Q" + quality]
+            .filter(Boolean)
+            .join(" · ");
+        else report.detail = "Lossless · scanlines verified";
+      }
+      if (!goal || exact) break;
+      if (hit) low = quality + 1;
+      else if (quality === low && best.size > goal) {
+        if (pdf || !o.shrink || ratio <= 0.25) break;
+        ratio = Math.max(
+          0.25,
+          ratio *
+            Math.max(
+              0.5,
+              Math.min(0.9, Math.sqrt(goal / candidate.size) * 0.95),
+            ),
+        );
+        continue;
+      } else high = quality - 1;
+      if (low > high) break;
+      quality = Math.ceil((low + high) / 2);
+    }
+  }
+  if (!best?.size) fail("Empty result");
+  if ((await identify(best)) !== kind)
+    fail("Output format check failed. Keep the original.");
+  report.miss = !!goal && Math.min(file.size, best.size) > goal;
+  return { out: best, report };
+}
+self.onmessage = async ({ data }) => {
+  const { file, q, limit, mode } = data;
+  try {
+    if (mode === "zip") {
+      // Stored entries need CRCs but never a whole-batch JS buffer.
+      const parts: Blob[] = [];
+      let finished = false;
+      const zip = new Zip((error, chunk, final) => {
+        if (error) throw error;
+        parts.push(new Blob([asBytes(chunk)]));
+        finished = final;
+      });
+      const block = 1024 * 1024;
+      for (const f of data.files as File[]) {
+        const entry = new ZipPassThrough(f.name);
+        zip.add(entry);
+        for (let offset = 0; offset < f.size; offset += block) {
+          const slice = f.slice(offset, offset + block);
+          entry.push(
+            new Uint8Array(await slice.arrayBuffer()),
+            offset + block >= f.size,
+          );
+        }
+        if (!f.size) entry.push(new Uint8Array(), true);
+      }
+      zip.end();
+      if (!finished) fail("Incomplete ZIP. Download individually.");
+      send({ zip: new Blob(parts, { type: "application/zip" }) });
+      return;
+    }
+    const kind = await identify(file);
+    if (kind !== "pdf") await validateImageHeader(file, kind);
+    if (mode === "estimate") {
+      await picture(file, q, kind, limit, true, false, data.options);
+      return;
+    }
+    send(await optimize(file, kind, data.options ?? defaults, q, limit));
+  } catch (e) {
+    send({
+      error:
+        e instanceof Error ? e.message.slice(0, 140) : "Cannot process file",
+    });
+  }
+};
+
+// Main thread owns the script URL until this handshake or disposal.
+send({ ready: true });
