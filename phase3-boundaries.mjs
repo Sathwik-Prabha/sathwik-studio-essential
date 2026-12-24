@@ -12,6 +12,7 @@ try {
   await p.setInputFiles("[type=file]", files[0]);
   await p.waitForSelector(".ready");
   await p.selectOption(".mode", "target");
+  await p.getByRole("button", { name: "Edit shared settings" }).click();
   await p.waitForSelector(".editor");
   for (const n of [20, 50, 100, 200, 500, 1000]) {
     await p

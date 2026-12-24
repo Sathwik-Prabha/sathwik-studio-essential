@@ -646,6 +646,7 @@ function App() {
                       onChange={(e) => {
                         const mode = e.target.value as Options["mode"];
                         if (mode === "quick") share(defaults);
+                        else if (mode === "target") share({ ...shared, mode });
                         else edit({ initial: { ...shared, mode } });
                       }}
                     >
@@ -794,6 +795,63 @@ function App() {
                         </b>
                       </button>
                     </>
+                  ) : shared.mode === "target" ? (
+                    <div className="overview target-controls">
+                      <label>
+                        Target per file
+                        <select
+                          aria-label="Target per file"
+                          value={shared.bytes}
+                          onChange={(event) => {
+                            if (event.target.value === "custom")
+                              edit({ initial: shared });
+                            else
+                              share({
+                                ...shared,
+                                bytes: Number(event.target.value),
+                              });
+                          }}
+                        >
+                          {![
+                            20000, 50000, 100000, 200000, 500000, 1000000,
+                          ].includes(shared.bytes) && (
+                            <option value={shared.bytes}>
+                              {byteCount(shared.bytes)} B
+                            </option>
+                          )}
+                          {[20, 50, 100, 200, 500, 1000].map((kb) => (
+                            <option key={kb} value={kb * 1000}>
+                              {kb === 1000 ? "1 MB" : kb + " KB"}
+                            </option>
+                          ))}
+                          <option value="custom">Custom size…</option>
+                        </select>
+                      </label>
+                      <label>
+                        Target policy
+                        <select
+                          aria-label="Target policy"
+                          value={shared.strict ? "strict" : "approx"}
+                          onChange={(event) =>
+                            share({
+                              ...shared,
+                              strict: event.target.value === "strict",
+                            })
+                          }
+                        >
+                          <option value="strict">Strict maximum</option>
+                          <option value="approx">Approximate</option>
+                        </select>
+                      </label>
+                      <p>
+                        {shared.strict
+                          ? "Files above the target are withheld."
+                          : "A smaller file can still be downloaded if it exceeds the target."}
+                      </p>
+                      <button onClick={() => edit({ initial: shared })}>
+                        Edit shared settings <ChevronRight aria-hidden />
+                      </button>
+                    </div>
                   ) : (
                     <div className="overview">
                       {showSizes &&
@@ -801,22 +859,14 @@ function App() {
                           <SizeGuide rows={sizes} />
                         )}
                       <h3>
-                        {target(shared)
-                          ? byteCount(shared.bytes) + " bytes"
-                          : shared.pdfScans
-                            ? "PDF scans · " +
-                              (shared.pdfMax
-                                ? shared.pdfMax + " px"
-                                : "original resolution")
-                            : "Custom compression"}
+                        {shared.pdfScans
+                          ? "PDF scans · " +
+                            (shared.pdfMax
+                              ? shared.pdfMax + " px"
+                              : "original resolution")
+                          : "Custom compression"}
                       </h3>
-                      <p>
-                        {target(shared)
-                          ? shared.strict
-                            ? "Strict maximum · oversize results withheld"
-                            : "Approximate · best effort may exceed target"
-                          : "Settings adapt to each format."}
-                      </p>
+                      <p>Settings adapt to each format.</p>
                       <button onClick={() => edit({ initial: shared })}>
                         Edit shared settings <ChevronRight />
                       </button>

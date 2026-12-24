@@ -46,6 +46,8 @@ try {
   const mode = p.locator(".mode");
   await mode.focus();
   await mode.selectOption("target");
+  const editTarget = p.getByRole("button", { name: "Edit shared settings" });
+  await editTarget.press("Enter");
   const slider = p.locator(".targetRange input");
   await slider.press("ArrowRight");
   console.log("localized value", await slider.getAttribute("aria-valuetext"));
@@ -53,7 +55,7 @@ try {
   await p.waitForSelector("dialog", { state: "hidden" });
   console.log(
     "editor focus",
-    await mode.evaluate((n) => n === document.activeElement),
+    await editTarget.evaluate((n) => n === document.activeElement),
   );
   await p.locator("aside .primary").press("Enter");
   await p.waitForFunction(
