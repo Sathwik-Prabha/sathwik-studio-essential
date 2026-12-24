@@ -52,6 +52,25 @@ try {
   assert.equal(buttons.length, 4);
   for (const [i, button] of buttons.entries())
     assert.deepEqual(await save(button), individual[i]);
+  const separate = [];
+  const collect = (d) => separate.push(d);
+  p.on("download", collect);
+  await p.locator(".separate-all").press("Enter");
+  for (let i = 0; i < 100 && separate.length < 4; i++)
+    await p.waitForTimeout(100);
+  p.off("download", collect);
+  assert.equal(separate.length, 4);
+  const names = new Set();
+  for (const d of separate) {
+    const name = d.suggestedFilename();
+    assert.ok(!names.has(name) && !name.endsWith(".zip"));
+    names.add(name);
+    assert.deepEqual(
+      fs.readFileSync(await d.path()),
+      fs.readFileSync(dir + "/" + name),
+    );
+  }
+  console.log("PASS Download All saved four byte-identical separate files");
   const zip = unzipSync(await save(p.locator(".zip-option")));
   assert.equal(Object.keys(zip).length, 4);
   const outputs = {};

@@ -63,6 +63,36 @@ try {
   await p.tap("aside .primary");
   await p.waitForSelector(".file-download");
   assert.equal(await p.locator(".file-download").count(), 2);
+  // Simulate a browser silently declining subsequent automatic downloads.
+  await p.evaluate(() => {
+    const click = HTMLAnchorElement.prototype.click;
+    window.attempted = [];
+    HTMLAnchorElement.prototype.click = function () {
+      window.attempted.push(this.download);
+      if (window.attempted.length === 1) click.call(this);
+    };
+    window.restoreClicks = () => {
+      HTMLAnchorElement.prototype.click = click;
+    };
+  });
+  const [allowed] = await Promise.all([
+    p.waitForEvent("download"),
+    p.tap(".separate-all"),
+  ]);
+  const attempted = await p.evaluate(() => {
+    window.restoreClicks();
+    return window.attempted;
+  });
+  assert.equal(attempted.length, 2);
+  assert.equal(allowed.suggestedFilename(), attempted[0]);
+  assert.ok(attempted.every((n) => !n.endsWith(".zip")));
+  assert.ok(await p.locator(".zip-option").isEnabled());
+  const [missing] = await Promise.all([
+    p.waitForEvent("download"),
+    p.locator(".file-download").last().tap(),
+  ]);
+  assert.equal(missing.suggestedFilename(), attempted[1]);
+  console.log("PASS simulated download restriction and manual recovery");
   const first = p.locator(".file-download").first();
   await first.focus();
   const [single] = await Promise.all([

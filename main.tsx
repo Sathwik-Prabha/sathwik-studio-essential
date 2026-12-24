@@ -274,6 +274,20 @@ function App() {
       }
     }
   }
+  function downloadAll() {
+    // Keep each request within the original click. The browser controls permission.
+    const used = new Set<string>();
+    for (const file of outputs) {
+      const dot = file.name.lastIndexOf(".");
+      const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
+      const ext = dot > 0 ? file.name.slice(dot) : "";
+      let name = file.name;
+      for (let n = 2; used.has(name.toLowerCase()); n++)
+        name = stem + " (" + n + ")" + ext;
+      used.add(name.toLowerCase());
+      download(file, name);
+    }
+  }
   function batch() {
     const batch = finished.map((j) => j.id + "." + j.attempt).join(",");
     archive(outputs, (error) => {
@@ -657,18 +671,32 @@ function App() {
                     );
                   })}
                 </div>
-                <button
-                  className="zip-option"
-                  disabled={zipping}
-                  onClick={batch}
-                >
-                  <FileArchive aria-hidden />
-                  {zipping
-                    ? zipState === "queued"
-                      ? "ZIP queued"
-                      : "Preparing ZIP…"
-                    : "Download all as ZIP"}
-                </button>
+                <div className="bulk-actions">
+                  <button
+                    className="separate-all"
+                    aria-describedby="download-help"
+                    onClick={downloadAll}
+                  >
+                    <ArrowDownToLine aria-hidden />
+                    Download All
+                  </button>
+                  <button
+                    className="zip-option"
+                    disabled={zipping}
+                    onClick={batch}
+                  >
+                    <FileArchive aria-hidden />
+                    {zipping
+                      ? zipState === "queued"
+                        ? "ZIP queued"
+                        : "Preparing ZIP…"
+                      : "Download ZIP"}
+                  </button>
+                </div>
+                <p id="download-help">
+                  Download All saves separate files. If prompted, allow multiple
+                  downloads or save files individually above.
+                </p>
               </div>
             ) : (
               <button

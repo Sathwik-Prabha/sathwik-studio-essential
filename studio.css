@@ -1261,6 +1261,7 @@ article h2 {
   padding: 3px;
 }
 .file-download,
+.separate-all,
 .zip-option {
   display: flex;
   align-items: center;
@@ -1290,13 +1291,37 @@ article h2 {
   white-space: nowrap;
 }
 .file-download svg,
+.separate-all svg,
 .zip-option svg {
   flex: none;
   width: 18px;
   height: 18px;
 }
+.bulk-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(143px, 100%), 1fr));
+  gap: 8px;
+  margin: 10px 3px 0;
+}
+.bulk-actions button {
+  justify-content: center;
+  padding-inline: 6px;
+  gap: 6px;
+}
+.separate-all {
+  background: #1857d6;
+  color: white;
+}
+.separate-all:hover {
+  background: #1248b9;
+}
+.downloads #download-help {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 9px 3px 0;
+}
 .zip-option {
-  margin-top: 10px;
   border: 1px solid var(--border);
   color: var(--text);
   justify-content: center;

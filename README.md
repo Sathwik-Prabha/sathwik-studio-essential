@@ -12,7 +12,7 @@ Compress still images and PDFs in your browser. Try the two built-in illustratio
 | Advanced | Set image dimensions and quality, preserve PNG pixels or tune PDF image quality. Override settings per file. |
 | Target | Set a byte budget per file. Strict withholds results over budget. Approximate can offer a smaller file marked **Target missed**. |
 
-Exact PNG keeps original dimensions. Image size estimates use a sample. Actual results appear after encoding. Optimized inputs may have no smaller version. Keep your originals. Each successful result has its own download button. Use **Download all as ZIP** only when you want one archive.
+Exact PNG keeps original dimensions. Image size estimates use a sample. Actual results appear after encoding. Optimized inputs may have no smaller version. Keep your originals. Each successful result has its own download button. Choose **Download All** to request each result as a separate file. If your browser limits multiple downloads, use the individual buttons for missing files. **Download ZIP** creates a single archive.
 
 ![Two sample outputs with individual and ZIP download options](docs/result.png)
 
