@@ -213,8 +213,8 @@ function launch(
         (mode === "run" && subsetsFonts(j)) ||
         (mode === "run" &&
           j.kind === "pdf" &&
-          j.options?.mode === "advanced" &&
-          j.options.pdfScans === true) ||
+          (j.options?.mode === "quick" ||
+            (j.options?.mode === "advanced" && j.options.pdfScans === true))) ||
         (mode === "zip"
           ? (params as { files: File[] }).files.reduce((n, f) => n + f.size, 0)
           : j.file.size) >= 10e6,
@@ -425,6 +425,7 @@ function encode(j: Job) {
             : "No meaningful size reduction · original kept",
           report: {
             attempts: report?.attempts,
+            actualQuality: report?.actualQuality,
             miss: !!goal && j.file.size > goal,
           },
           n: undefined,

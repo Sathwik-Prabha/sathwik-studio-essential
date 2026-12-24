@@ -10,6 +10,7 @@ import {
 import { target, defaults, type Options, type Report } from "./settings";
 import { png, exactPNG, checkedPNG } from "./png";
 import { subsetPDFFonts } from "./pdf-fonts";
+import { isScannedPDF } from "./scan-pdf";
 import {
   PDFDocument,
   PDFName,
@@ -275,7 +276,18 @@ async function documentFile(
   let optimized = 0;
   let pixels = 0;
   let skippedByBudget = 0;
-  const scanMode = o.mode === "advanced" && o.pdfScans;
+  let autoScan = false;
+  if (o.mode === "quick") {
+    try {
+      autoScan = await isScannedPDF(doc);
+    } catch {
+      /* Keep the standard PDF path. */
+    }
+  }
+  const scanMode = autoScan || (o.mode === "advanced" && o.pdfScans);
+  const scanCap = q <= 45 ? 1280 : q <= 75 ? 1680 : 1920;
+  const imageOptions = autoScan ? { ...o, pdfMax: scanCap } : o;
+  const imageQuality = autoScan && q <= 75 ? Math.min(q, 55) : q;
   const pixelBudget = scanMode ? 500_000_000 : 120_000_000;
   const unwrapBudget = { remaining: 64 * 1024 * 1024 };
   for (let i = 0; i < objects.length; i++) {
@@ -357,7 +369,15 @@ async function documentFile(
           dimensions.height === +value("Height");
         dimensions.close();
         if (!safe) continue;
-        const out = await picture(blob, q, "jpg", false, false, true, o);
+        const out = await picture(
+          blob,
+          imageQuality,
+          "jpg",
+          false,
+          false,
+          true,
+          imageOptions,
+        );
         if (out.size < s.contents.length) {
           const bmp = await createImageBitmap(out);
           try {
@@ -405,10 +425,12 @@ async function documentFile(
     " page(s) · " +
     optimized +
     " JPEG(s) optimized" +
+    (autoScan ? " · scan detected · ≤" + scanCap + " px" : "") +
     (strongerPDF ? " · " + fonts + " font(s) subset" : "") +
     (scanMode && skippedByBudget
       ? " · " + skippedByBudget + " kept at processing limit"
       : "");
+  if (autoScan) report.actualQuality = imageQuality;
   return new Blob([asBytes(result)], { type: "application/pdf" });
 }
 // A null Flate entry means no predictor. Accept only the non-decoding Quality
@@ -554,7 +576,7 @@ async function optimize(
         const attempts = report.attempts;
         Object.assign(report, info, { attempts });
         if (!exact)
-          report.detail = [info.detail, "Q" + quality]
+          report.detail = [info.detail, "Q" + (info.actualQuality ?? quality)]
             .filter(Boolean)
             .join(" · ");
         else report.detail = "Lossless · scanlines verified";

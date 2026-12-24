@@ -657,6 +657,58 @@ function App() {
                   </div>
                   {shared.mode === "quick" ? (
                     <>
+                      {ready.some((j) => j.kind === "pdf" && !j.custom) && (
+                        <div className="overview">
+                          <p>
+                            Quick adjusts JPEG quality and resolution when it
+                            detects a scanned PDF. Choose a scan preset to
+                            control the size and detail.
+                          </p>
+                          <button
+                            onClick={() =>
+                              edit({
+                                initial: {
+                                  ...defaults,
+                                  ...readablePDF,
+                                  mode: "advanced",
+                                  imageQ: q,
+                                  max: limit ? 1920 : 0,
+                                },
+                              })
+                            }
+                          >
+                            Readable PDF scans <ChevronRight aria-hidden />
+                          </button>
+                          <button
+                            onClick={() =>
+                              share({
+                                ...defaults,
+                                ...compactScanPDF,
+                                mode: "advanced",
+                                imageQ: q,
+                                max: limit ? 1920 : 0,
+                              })
+                            }
+                          >
+                            Compact PDF scans · 960 px
+                          </button>
+                          <button
+                            onClick={() =>
+                              edit({
+                                initial: {
+                                  ...defaults,
+                                  ...maximumPDF,
+                                  mode: "advanced",
+                                  imageQ: q,
+                                  max: limit ? 1920 : 0,
+                                },
+                              })
+                            }
+                          >
+                            Maximum PDF savings <ChevronRight aria-hidden />
+                          </button>
+                        </div>
+                      )}
                       <div className="presetLabel">Compression level</div>
                       <div
                         className="presets"
@@ -741,53 +793,6 @@ function App() {
                           <motion.i layout />
                         </b>
                       </button>
-                      {ready.some((j) => j.kind === "pdf" && !j.custom) && (
-                        <div className="overview">
-                          <button
-                            onClick={() =>
-                              edit({
-                                initial: {
-                                  ...defaults,
-                                  ...readablePDF,
-                                  mode: "advanced",
-                                  imageQ: q,
-                                  max: limit ? 1920 : 0,
-                                },
-                              })
-                            }
-                          >
-                            Readable PDF scans <ChevronRight aria-hidden />
-                          </button>
-                          <button
-                            onClick={() =>
-                              share({
-                                ...defaults,
-                                ...compactScanPDF,
-                                mode: "advanced",
-                                imageQ: q,
-                                max: limit ? 1920 : 0,
-                              })
-                            }
-                          >
-                            Compact PDF scans · 960 px
-                          </button>
-                          <button
-                            onClick={() =>
-                              edit({
-                                initial: {
-                                  ...defaults,
-                                  ...maximumPDF,
-                                  mode: "advanced",
-                                  imageQ: q,
-                                  max: limit ? 1920 : 0,
-                                },
-                              })
-                            }
-                          >
-                            Maximum PDF savings <ChevronRight aria-hidden />
-                          </button>
-                        </div>
-                      )}
                     </>
                   ) : (
                     <div className="overview">
@@ -799,7 +804,10 @@ function App() {
                         {target(shared)
                           ? byteCount(shared.bytes) + " bytes"
                           : shared.pdfScans
-                            ? "PDF scans · " + (shared.pdfMax ? shared.pdfMax + " px" : "original resolution")
+                            ? "PDF scans · " +
+                              (shared.pdfMax
+                                ? shared.pdfMax + " px"
+                                : "original resolution")
                             : "Custom compression"}
                       </h3>
                       <p>
@@ -1043,7 +1051,7 @@ function App() {
                       {description(
                         j.options ?? j.custom ?? shared,
                         j.kind,
-                        j.options ? j.q! : q,
+                        j.options ? (j.report?.actualQuality ?? j.q!) : q,
                         j.options ? !!j.capped : limit,
                       )}
                       {j.report?.after && (

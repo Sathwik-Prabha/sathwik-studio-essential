@@ -35,12 +35,32 @@ try {
   const original = fs.readFileSync(source);
   await page.locator('input[type="file"]').setInputFiles(source);
   const compact = process.env.PDF_SCAN_COMPACT === "1";
-  const cap = compact ? "960" : process.env.PDF_SCAN_CAP;
+  const quick = process.env.PDF_SCAN_QUICK;
+  const cap = compact
+    ? "960"
+    : quick === "strong"
+      ? "1280"
+      : process.env.PDF_SCAN_CAP;
   const sizeLabel = page
     .locator("aside .sizePair strong")
     .filter({ hasText: "Final size after compression" });
   await sizeLabel.waitFor();
-  if (compact) {
+  if (quick) {
+    const modes = [
+      "Readable PDF scans",
+      "Compact PDF scans · 960 px",
+      "Maximum PDF savings",
+    ];
+    for (const mode of modes)
+      await page.getByRole("button", { name: mode, exact: true }).waitFor();
+    const beforeSlider = await page.locator("#quality").boundingBox();
+    const shortcut = await page
+      .getByRole("button", { name: modes[0], exact: true })
+      .boundingBox();
+    assert.ok(shortcut.y < beforeSlider.y);
+    if (quick === "strong")
+      await page.getByRole("button", { name: "Strong", exact: true }).click();
+  } else if (compact) {
     const preset = page.getByRole("button", {
       name: "Compact PDF scans · 960 px",
       exact: true,
@@ -68,6 +88,15 @@ try {
   const status = await page.locator(".job").innerText();
   console.log(status);
   assert.equal(await page.locator(".job.done").count(), 1, status);
+  if (quick) {
+    assert.equal(
+      /scan detected/.test(status),
+      process.env.PDF_SCAN_EXPECTED !== undefined,
+      status,
+    );
+    if (process.env.PDF_SCAN_EXPECTED)
+      assert.match(status, quick === "strong" ? /Q45/ : /Q55/);
+  }
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.locator("aside .primary").click(),

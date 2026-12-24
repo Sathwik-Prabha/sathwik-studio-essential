@@ -97,6 +97,7 @@ export function description(o: Options, k: string, q: number, limit: boolean) {
 }
 export type Report = {
   attempts: number;
+  actualQuality?: number;
   before?: string;
   after?: string;
   detail?: string;
