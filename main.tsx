@@ -41,6 +41,8 @@ import {
   archive,
   useZip,
   cancelArchive,
+  canStrengthen,
+  tryStronger,
   asset,
   busy,
   cancel,
@@ -172,6 +174,27 @@ function Comparison({ job }: { job: Job }) {
     </>
   );
 }
+function eligibleOriginal(j: Job) {
+  return j.state === "same" && !j.report?.miss && !!j.kind;
+}
+// Preserve original bytes. Restrict suggested names, including ZIP entries, to the validated format.
+function originalCopy(j: Job) {
+  const raw = j.file.name.replace(
+    /[\\/:*?"<>|\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,
+    "_",
+  );
+  const ext = raw.split(".").pop()!;
+  const suffix =
+    ext.toLowerCase() === j.kind ||
+    (j.kind === "jpg" && ext.toLowerCase() === "jpeg")
+      ? ext
+      : j.kind;
+  const base =
+    Array.from(raw.replace(/\.[^.]*$/, ""))
+      .slice(0, 120)
+      .join("") || "original";
+  return new File([j.file], base + "." + suffix, { type: j.file.type });
+}
 function App() {
   const [shared, share] = useState<Options>(defaults),
     [editor, edit] = useState<{ job?: Job; initial: Options } | null>(null);
@@ -181,6 +204,7 @@ function App() {
     [message, alert] = useState(""),
     [modal, open] = useState<number | Job | null>(null),
     [loading, load] = useState(false),
+    [includedBatch, includeBatch] = useState(""),
     [comparing, compareFiles] = useState(false),
     [archiveResult, setArchiveResult] = useState<{ batch: string } | null>(
       null,
@@ -274,10 +298,23 @@ function App() {
       }
     }
   }
+  const unchanged = jobs.filter(eligibleOriginal);
+  const batchKey = jobs
+    .map((j) => [j.id, j.attempt, j.state].join("."))
+    .join(",");
+  const withOriginals = !!unchanged.length && includedBatch === batchKey;
+  const selection = withOriginals
+    ? jobs.filter((j) => j.out || eligibleOriginal(j))
+    : finished;
+  const selectedFiles = selection.map((j) => j.out ?? originalCopy(j));
+  // Adding, removing or retrying files requires a fresh opt-in.
+  useEffect(() => {
+    includeBatch("");
+  }, [batchKey]);
   function downloadAll() {
     // Keep each request within the original click. The browser controls permission.
     const used = new Set<string>();
-    for (const file of outputs) {
+    for (const file of selectedFiles) {
       const dot = file.name.lastIndexOf(".");
       const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
       const ext = dot > 0 ? file.name.slice(dot) : "";
@@ -290,7 +327,7 @@ function App() {
   }
   function batch() {
     const batch = finished.map((j) => j.id + "." + j.attempt).join(",");
-    archive(outputs, (error) => {
+    archive(selectedFiles, (error) => {
       if (!error) setArchiveResult({ batch });
       alert(error);
     });
@@ -317,7 +354,11 @@ function App() {
   const missed = jobs.some((j) => j.report?.miss);
   const aboveLimit = finished.filter((j) => j.report?.miss).length;
   const complete = outputs.length === jobs.length && !missed;
-  const outputBytes = outputs.reduce((sum, file) => sum + file.size, 0);
+  const mixed =
+    unchanged.length > 0 &&
+    outputs.length + unchanged.length === jobs.length &&
+    !missed;
+  const outputBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0);
   function action() {
     if (running) cancel();
     else if (allDone && outputs.length === 1)
@@ -446,30 +487,54 @@ function App() {
             {settled ? (
               <div className="receipt" role="status">
                 <h2>
-                  {complete ? <CheckCircle2 /> : <CircleAlert />}
-                  {complete
-                    ? "Compression complete"
-                    : missed
-                      ? "Target missed"
-                      : outputs.length
-                        ? "Partial success"
-                        : jobs.some((j) => j.state === "error")
-                          ? "Compression failed"
-                          : jobs.some((j) => j.state === "cancel")
-                            ? "Compression canceled"
-                            : "Originals kept"}
+                  {complete || mixed ? <CheckCircle2 /> : <CircleAlert />}
+                  {mixed
+                    ? outputs.length
+                      ? outputs.length +
+                        " compressed · " +
+                        unchanged.length +
+                        " unchanged"
+                      : "Already optimized at these settings"
+                    : complete
+                      ? "Compression complete"
+                      : missed
+                        ? "Target missed"
+                        : outputs.length
+                          ? "Partial success"
+                          : jobs.some((j) => j.state === "error")
+                            ? "Compression failed"
+                            : jobs.some((j) => j.state === "cancel")
+                              ? "Compression canceled"
+                              : "Originals kept"}
                 </h2>
                 <p>
-                  {outputs.length} of {jobs.length} ready to download
+                  {unchanged.length ? (
+                    mixed ? (
+                      "Originals kept where these settings didn’t save enough space."
+                    ) : (
+                      outputs.length +
+                      " compressed · " +
+                      unchanged.length +
+                      " unchanged · check the other files below."
+                    )
+                  ) : (
+                    <>
+                      {outputs.length} of {jobs.length} ready to download
+                    </>
+                  )}
                 </p>
-                {outputs.length > 0 && (
+                {selectedFiles.length > 0 && (
                   <dl>
                     <div>
                       <dt>Originals in queue</dt>
                       <dd>{size(total)}</dd>
                     </div>
                     <div>
-                      <dt>Downloads only</dt>
+                      <dt>
+                        {unchanged.length
+                          ? "Selected for download"
+                          : "Downloads only"}
+                      </dt>
                       <dd>{size(outputBytes)}</dd>
                     </div>
                     <div>
@@ -480,22 +545,24 @@ function App() {
                     </div>
                   </dl>
                 )}
-                <p>
-                  {aboveLimit
-                    ? aboveLimit +
-                      (aboveLimit === 1
-                        ? " download exceeds its target. "
-                        : " downloads exceed their targets. ")
-                    : !complete
-                      ? "Review the queue for details. "
+                {!mixed && (
+                  <p>
+                    {aboveLimit
+                      ? aboveLimit +
+                        (aboveLimit === 1
+                          ? " download exceeds its target. "
+                          : " downloads exceed their targets. ")
+                      : !complete
+                        ? "Review the queue for details. "
+                        : ""}
+                    {!unchanged.length && outputs.length !== jobs.length
+                      ? "Only compressed files are included. "
                       : ""}
-                  {outputs.length !== jobs.length
-                    ? "Only compressed files are included. "
-                    : ""}
-                  {jobs.some((j) => j.kind)
-                    ? "Retry a file to change its settings."
-                    : "Remove unsupported files and choose a valid input."}
-                </p>
+                    {jobs.some((j) => j.kind)
+                      ? "Retry a file to change its settings."
+                      : "Remove unsupported files and choose a valid input."}
+                  </p>
+                )}
               </div>
             ) : (
               <>
@@ -639,23 +706,60 @@ function App() {
                       </button>
                       <p>
                         Use File settings in the queue to override one file.
-                        Only smaller results are offered.
+                        Originals are optional when a file stays unchanged.
                       </p>
                     </div>
                   )}
                 </fieldset>
               </>
             )}
-            {allDone && outputs.length > 1 ? (
+            {settled &&
+              unchanged.length > 0 &&
+              unchanged.length + outputs.length > 1 && (
+                <div className="original-choice">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={withOriginals}
+                      disabled={zipping}
+                      onChange={(e) => {
+                        includeBatch(e.target.checked ? batchKey : "");
+                        setArchiveResult(null);
+                      }}
+                    />
+                    Include unchanged originals in Download All and ZIP
+                  </label>
+                  <p>
+                    Originals keep their metadata. {selectedFiles.length}{" "}
+                    selected.
+                  </p>
+                </div>
+              )}
+            {settled && unchanged.length === 1 && !outputs.length ? (
+              <button
+                className="primary"
+                onClick={() => {
+                  const file = originalCopy(unchanged[0]);
+                  download(file, file.name);
+                }}
+              >
+                <ArrowDownToLine />
+                Download original
+              </button>
+            ) : settled && outputs.length + unchanged.length > 1 ? (
               <div className="downloads">
-                <h3>Download files</h3>
+                <h3>
+                  {selectedFiles.length
+                    ? "Download files"
+                    : "Select originals above to download"}
+                </h3>
                 <div
                   className="file-options"
                   role="group"
                   aria-label="Individual downloads"
                 >
-                  {finished.map((job, i) => {
-                    const file = job.out!;
+                  {selection.map((job, i) => {
+                    const file = selectedFiles[i];
                     return (
                       <button
                         key={job.id}
@@ -665,7 +769,10 @@ function App() {
                       >
                         <ArrowDownToLine aria-hidden />
                         <span className="spoken">Download file {i + 1} </span>
-                        <bdi dir="auto">{job.file.name}</bdi>
+                        <bdi dir="auto">
+                          {!job.out && "Original · "}
+                          {job.file.name}
+                        </bdi>
                         <span>{size(file.size)}</span>
                       </button>
                     );
@@ -674,6 +781,7 @@ function App() {
                 <div className="bulk-actions">
                   <button
                     className="separate-all"
+                    disabled={!selectedFiles.length}
                     aria-describedby="download-help"
                     onClick={downloadAll}
                   >
@@ -682,7 +790,7 @@ function App() {
                   </button>
                   <button
                     className="zip-option"
-                    disabled={zipping}
+                    disabled={zipping || !selectedFiles.length}
                     onClick={batch}
                   >
                     <FileArchive aria-hidden />
@@ -847,6 +955,35 @@ function App() {
                           {j.report.miss ? "Target missed" : "Within target"}
                           {j.out ? " · " + byteCount(j.out.size) + " B" : ""}
                         </strong>
+                      )}
+                      {eligibleOriginal(j) && (
+                        <div className="unchanged-actions">
+                          <button
+                            className="original-save"
+                            onClick={() => {
+                              const file = originalCopy(j);
+                              download(file, file.name);
+                            }}
+                          >
+                            <ArrowDownToLine />
+                            Download original
+                          </button>
+                          {canStrengthen(j) && settled && (
+                            <>
+                              <button
+                                className="stronger"
+                                disabled={fixed}
+                                onClick={() => tryStronger(j.id)}
+                              >
+                                Try stronger compression
+                              </button>
+                              <small>
+                                45% quality for this file only. Fine detail may
+                                change.
+                              </small>
+                            </>
+                          )}
+                        </div>
                       )}
                       {j.state === "ready" && (
                         <button

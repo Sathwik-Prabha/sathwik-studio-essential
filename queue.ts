@@ -304,6 +304,19 @@ export function configure(id: number, custom?: Options) {
   if (items.some((j) => j.id === id && j.state === "ready"))
     patch(id, { custom });
 }
+export function canStrengthen(j:Job) {
+  return j.state==="same" && !!j.options && j.options.mode!=="target" &&
+    !(j.kind==="png" && j.options.pngExact) && (j.q??0)>45;
+}
+export function tryStronger(id:number) {
+  const job=items.find(j=>j.id===id);
+  if(!job || !canStrengthen(job) || zipState!=="idle" ||
+    items.some(j=>busy(j)||j.state==="ready"||j.state==="detect"))return;
+  const options=job.options!;
+  retry(id);
+  if(options.mode==="advanced") configure(id,{...options,...(isImage(job)?{imageQ:45}:{pdfQ:45})});
+  start(45,!!job.capped,options);
+}
 export function start(q: number, limit: boolean, shared = defaults) {
   if (items.some((j) => busy(j) || j.state === "detect")) return;
 
@@ -374,7 +387,7 @@ function encode(j: Job) {
             ? j.file.size <= goal
               ? "Original within target · kept"
               : "Target missed · original kept"
-            : "No meaningful reduction · original kept",
+            : "Already optimized at these settings · original kept",
           report: {
             attempts: report?.attempts,
             miss: !!goal && j.file.size > goal,

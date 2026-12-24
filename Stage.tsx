@@ -39,11 +39,7 @@ export function Stage({
     reduced = useReducedMotion();
   const settled = jobs.filter((j) => j.out || j.state === "same");
   const ready = jobs.filter((j) => j.state === "ready");
-  const outcomeCode = outcome(jobs);
-  const result =
-    outcomeCode === "complete" && jobs.some((j) => j.state === "same")
-      ? "partial"
-      : outcomeCode;
+  const result = outcome(jobs);
   const success = result === "complete";
   const running = jobs.filter((j) => j.state === "running");
   const idle = !jobs.length;

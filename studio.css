@@ -1379,3 +1379,96 @@ dialog {
     border: 1px solid ButtonText;
   }
 }
+
+.original-choice {
+  border: 1px solid var(--border);
+  background: var(--control);
+  border-radius: 12px;
+  padding: 8px 12px 12px;
+  margin-bottom: 14px;
+}
+.original-choice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+  cursor: pointer;
+}
+.original-choice input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.original-choice p {
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 5px 0 0;
+}
+.unchanged-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+.unchanged-actions small {
+  flex-basis: 100%;
+  color: var(--mute);
+  white-space: normal;
+  line-height: 1.45;
+}
+.spec .unchanged-actions button {
+  font-size: 13px;
+  min-height: 44px;
+  gap: 5px;
+}
+.spec .stronger {
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.downloads button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.job .details > strong,
+.file-download bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.file-download bdi {
+  min-width: 0;
+}
+.file-download span:last-child {
+  flex-shrink: 0;
+}
+.job.same .status {
+  font-weight: 550;
+  color: var(--mute);
+}
+@media (max-width: 600px) {
+  .job.same .thumb {
+    align-self: start;
+  }
+  .job .details > strong {
+    font-size: 13px;
+  }
+  .job.same .status {
+    white-space: normal;
+    line-height: 1.45;
+  }
+  .file-options {
+    max-height: 210px;
+  }
+  .results:has(.original-choice) .receipt h2 {
+    font-size: 16px;
+    line-height: 1.35;
+  }
+}
