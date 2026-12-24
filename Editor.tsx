@@ -1,6 +1,6 @@
 import { byteCount, SizeGuide, useSizes } from "./SizeGuide";
 import { useState } from "react";
-import { pngResizeConflict, type Options } from "./settings";
+import { maximumPDF, pngResizeConflict, type Options } from "./settings";
 import { isImage, type Job } from "./queue";
 
 export function Editor({
@@ -70,7 +70,10 @@ export function Editor({
           }
         >
           <option value="0">Original resolution</option>
-          {[3840, 2560, 1920, 1280, 960, 640].map((n) => (
+          {(key === "pdfMax"
+            ? [3840, 2560, 1920, 1280, 960, 640, 320]
+            : [3840, 2560, 1920, 1280, 960, 640]
+          ).map((n) => (
             <option key={n} value={n}>
               {n} px maximum
             </option>
@@ -326,18 +329,38 @@ export function Editor({
                 <button
                   type="button"
                   key={n}
-                  aria-pressed={o.pdfQ === n}
-                  onClick={() => update({ pdfQ: n })}
+                  aria-pressed={!o.pdfSubset && o.pdfQ === n}
+                  onClick={() =>
+                    update({
+                      pdfQ: n,
+                      pdfSubset: false,
+                      pdfMax: o.pdfSubset ? 0 : o.pdfMax,
+                    })
+                  }
                 >
                   {["Maximum quality", "Balanced", "Small file"][i]}
                 </button>
               ))}
+              <button
+                type="button"
+                aria-pressed={o.pdfSubset}
+                onClick={() => update(maximumPDF)}
+              >
+                Maximum savings
+              </button>
             </div>
           )}
           <div className="fields">
             {quality("pdfQ")}
             {cap("pdfMax")}
           </div>
+          {!goal && o.pdfSubset && (
+            <p>
+              Maximum savings subsets supported embedded fonts and reduces image
+              resolution. Text stays selectable where the original has
+              selectable text. Check diagrams and scans before sharing.
+            </p>
+          )}
           <p>
             Applies to eligible embedded RGB JPEGs on all pages. Text is never
             rasterized. Scans can lose detail. Signed, password-protected and

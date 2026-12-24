@@ -12,6 +12,8 @@ Compress still images and PDFs in your browser. Add your files, compare images s
 | Advanced | Set image dimensions and quality, preserve PNG pixels or tune PDF image quality. Override settings per file. |
 | Target | Set a byte budget per file. Strict withholds results over budget. Approximate can offer a smaller file marked **Target missed**. |
 
+Choose **Maximum PDF savings** for a smaller PDF when you can accept lower-resolution images. It applies a 320 px cap to eligible embedded JPEGs and subsets supported embedded fonts. Check scans and diagrams before sharing.
+
 Exact PNG keeps original dimensions. Image size estimates use a sample. Actual results appear after encoding. Quick mode keeps the original unless it saves at least 1% and 100 bytes. An unchanged file can be saved individually. Select **Include unchanged originals** to add original bytes and metadata to both batch options. The selection resets when the queue changes. **Try stronger compression** retries only that file at 45% quality. It is unavailable for target mode, exact PNG and settings already at 45% or less. Keep your originals. Each successful result has its own download button. Choose **Download All** to request each result as a separate file. If your browser limits multiple downloads, use the individual buttons for missing files. **Download ZIP** creates a single archive.
 
 ![Two sample outputs with individual and ZIP download options](docs/result.png)

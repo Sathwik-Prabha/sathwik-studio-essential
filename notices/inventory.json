@@ -89,6 +89,17 @@
     "url": "https://registry.npmjs.org/gsap/-/gsap-3.15.1.tgz"
   },
   {
+    "name": "harfbuzzjs",
+    "version": "1.6.4",
+    "license": "MIT",
+    "scope": "Production dependency tree (may be tree-shaken)",
+    "sources": [
+      "LICENSE"
+    ],
+    "integrity": "sha512-T/PyfhVt1gGR2Tkf5KJUj1DQFkVBXHw552lS1iLEEDhV1Lukb3eq1pk2ov85kgbT2YUiZtJBTak9w+M7YgzUEQ==",
+    "url": "https://registry.npmjs.org/harfbuzzjs/-/harfbuzzjs-1.6.4.tgz"
+  },
+  {
     "name": "lucide-react",
     "version": "1.91.0",
     "license": "ISC",

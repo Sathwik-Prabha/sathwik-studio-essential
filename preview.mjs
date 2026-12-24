@@ -52,6 +52,7 @@ const server = createServer((req, res) => {
         json: "application/json",
         html: "text/html",
         woff2: "font/woff2",
+        wasm: "application/wasm",
         css: "text/css",
         svg: "image/svg+xml",
         jpg: "image/jpeg",

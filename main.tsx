@@ -1,7 +1,13 @@
 import { byteCount, SizeGuide, useSizes, estimateLine } from "./SizeGuide";
 import { Editor } from "./Editor";
 import { currentInfoPage, infoOrigin, InfoLinks, SiteInfo } from "./SiteInfo";
-import { defaults, description, target, type Options } from "./settings";
+import {
+  defaults,
+  description,
+  maximumPDF,
+  target,
+  type Options,
+} from "./settings";
 import { configure } from "./queue";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
@@ -216,14 +222,18 @@ function App() {
       document.getElementById("info-title")?.focus({ preventScroll: true });
     } else if (lastInfo.current) {
       const link = returnLink.current
-        ? document.querySelector<HTMLAnchorElement>(`.site-footer a[href="#${returnLink.current}"]`)
+        ? document.querySelector<HTMLAnchorElement>(
+            `.site-footer a[href="#${returnLink.current}"]`,
+          )
         : null;
       if (link) {
         link.focus({ preventScroll: true });
         link.scrollIntoView({ block: "nearest" });
       } else {
         window.scrollTo(0, 0);
-        document.getElementById("compressor-title")?.focus({ preventScroll: true });
+        document
+          .getElementById("compressor-title")
+          ?.focus({ preventScroll: true });
       }
     }
     lastInfo.current = infoPage;
@@ -479,7 +489,9 @@ function App() {
       <main className="wrap" hidden={!!infoPage}>
         <div className="heading line">
           <div>
-            <h1 id="compressor-title" tabIndex={-1}>File compressor</h1>
+            <h1 id="compressor-title" tabIndex={-1}>
+              File compressor
+            </h1>
             <p>Compress images and PDFs directly in your browser.</p>
           </div>
           {hasEmbeddedSamples && (
@@ -717,6 +729,25 @@ function App() {
                           <motion.i layout />
                         </b>
                       </button>
+                      {ready.some((j) => j.kind === "pdf" && !j.custom) && (
+                        <div className="overview">
+                          <button
+                            onClick={() =>
+                              edit({
+                                initial: {
+                                  ...defaults,
+                                  ...maximumPDF,
+                                  mode: "advanced",
+                                  imageQ: q,
+                                  max: limit ? 1920 : 0,
+                                },
+                              })
+                            }
+                          >
+                            Maximum PDF savings <ChevronRight aria-hidden />
+                          </button>
+                        </div>
+                      )}
                     </>
                   ) : (
                     <div className="overview">
@@ -826,7 +857,9 @@ function App() {
                   </button>
                   <button
                     className="zip-option"
-                    disabled={downloadsWaiting || zipping || !selectedFiles.length}
+                    disabled={
+                      downloadsWaiting || zipping || !selectedFiles.length
+                    }
                     onClick={batch}
                   >
                     <FileArchive aria-hidden />
@@ -1151,7 +1184,10 @@ function App() {
           </section>
         )}
         <footer className="site-footer">
-          <div><ShieldCheck aria-hidden /> Your files stay on this device. Nothing is uploaded.</div>
+          <div>
+            <ShieldCheck aria-hidden /> Your files stay on this device. Nothing
+            is uploaded.
+          </div>
           <InfoLinks />
         </footer>
       </main>
@@ -1205,8 +1241,11 @@ function App() {
                 <h3>1. Choose your files</h3>
                 <p>
                   Add or drop up to 10 files.
-                  {hasEmbeddedSamples && " You can also try the built-in examples."}
-                  {" Files are checked by their content and processed in your browser."}
+                  {hasEmbeddedSamples &&
+                    " You can also try the built-in examples."}
+                  {
+                    " Files are checked by their content and processed in your browser."
+                  }
                 </p>
                 <h3>2. Adjust and compress</h3>
                 <p>

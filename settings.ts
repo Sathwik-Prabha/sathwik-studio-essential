@@ -12,6 +12,7 @@ export type Options = {
   pngExact: boolean;
   strip: boolean;
   pdfMax: number;
+  pdfSubset: boolean;
 };
 export const defaults: Options = {
   mode: "quick",
@@ -27,7 +28,9 @@ export const defaults: Options = {
   pngExact: false,
   strip: false,
   pdfMax: 0,
+  pdfSubset: false,
 };
+export const maximumPDF = { pdfQ: 45, pdfMax: 320, pdfSubset: true } as const;
 export function target(o: Options) {
   return o.mode === "target" ? o.bytes : 0;
 }
@@ -46,7 +49,16 @@ export function description(o: Options, k: string, q: number, limit: boolean) {
   const cap = (n: number) => (n ? "≤" + n + " px" : "original resolution");
   const quality = (n: number) => (goal ? n + "–95%" : n + "%");
   if (k === "pdf")
-    return label + "JPEG " + quality(o.pdfQ) + " · " + cap(o.pdfMax);
+    return (
+      label +
+      "JPEG " +
+      quality(o.pdfQ) +
+      " · " +
+      cap(o.pdfMax) +
+      (o.mode === "advanced" && o.pdfSubset
+        ? " · font subsetting where supported"
+        : "")
+    );
   if (k === "png" && o.pngExact)
     return (
       label +

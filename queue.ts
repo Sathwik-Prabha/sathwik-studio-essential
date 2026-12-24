@@ -86,6 +86,8 @@ export function outcome(jobs: Job[]): Outcome | undefined {
 function stop(id: number) {
   tasks.get(id)?.();
 }
+const subsetsFonts = (j: Job) =>
+  j.kind === "pdf" && j.options?.mode === "advanced" && j.options.pdfSubset;
 function launch(
   j: Job,
   mode: "detect" | "estimate" | "run" | "zip",
@@ -208,6 +210,7 @@ function launch(
     release = schedule({
       start: begin,
       exclusive:
+        (mode === "run" && subsetsFonts(j)) ||
         (mode === "zip"
           ? (params as { files: File[] }).files.reduce((n, f) => n + f.size, 0)
           : j.file.size) >= 10e6,
@@ -224,9 +227,10 @@ async function identical(a: File, b: File, signal: AbortSignal) {
   for (let offset = 0; offset < a.size; offset += chunk) {
     signal.throwIfAborted();
     const [left, right] = await Promise.all(
-      [a,b].map(file => file.slice(offset, offset + chunk).arrayBuffer()),
+      [a, b].map((file) => file.slice(offset, offset + chunk).arrayBuffer()),
     );
-    const x = new Uint8Array(left), y = new Uint8Array(right);
+    const x = new Uint8Array(left),
+      y = new Uint8Array(right);
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
   }
   return true;
@@ -234,13 +238,17 @@ async function identical(a: File, b: File, signal: AbortSignal) {
 
 export async function add(selection: File[], signal: AbortSignal) {
   const files: File[] = [];
-  const existing = items.map(j => j.file);
+  const existing = items.map((j) => j.file);
   let total = existing.reduce((n, f) => n + f.size, 0);
   next: for (const file of selection) {
     signal.throwIfAborted();
     for (const prior of existing) {
-      if (file.size === prior.size && file.size <= 50e6 &&
-          await identical(file, prior, signal)) continue next;
+      if (
+        file.size === prior.size &&
+        file.size <= 50e6 &&
+        (await identical(file, prior, signal))
+      )
+        continue next;
     }
     if (existing.length >= 10)
       return "Up to 10 files at once. Remove files or clear the queue first.";
@@ -252,7 +260,9 @@ export async function add(selection: File[], signal: AbortSignal) {
   }
   signal.throwIfAborted();
   const skipped = selection.length - files.length;
-  const notice = skipped ? `Skipped ${skipped} duplicate file${skipped === 1 ? "" : "s"}.` : "";
+  const notice = skipped
+    ? `Skipped ${skipped} duplicate file${skipped === 1 ? "" : "s"}.`
+    : "";
   if (!files.length) return notice;
   const pending = files.map((file) => ({
     file,
@@ -304,18 +314,32 @@ export function configure(id: number, custom?: Options) {
   if (items.some((j) => j.id === id && j.state === "ready"))
     patch(id, { custom });
 }
-export function canStrengthen(j:Job) {
-  return j.state==="same" && !!j.options && j.options.mode!=="target" &&
-    !(j.kind==="png" && j.options.pngExact) && (j.q??0)>45;
+export function canStrengthen(j: Job) {
+  return (
+    j.state === "same" &&
+    !!j.options &&
+    j.options.mode !== "target" &&
+    !(j.kind === "png" && j.options.pngExact) &&
+    (j.q ?? 0) > 45
+  );
 }
-export function tryStronger(id:number) {
-  const job=items.find(j=>j.id===id);
-  if(!job || !canStrengthen(job) || zipState!=="idle" ||
-    items.some(j=>busy(j)||j.state==="ready"||j.state==="detect"))return;
-  const options=job.options!;
+export function tryStronger(id: number) {
+  const job = items.find((j) => j.id === id);
+  if (
+    !job ||
+    !canStrengthen(job) ||
+    zipState !== "idle" ||
+    items.some((j) => busy(j) || j.state === "ready" || j.state === "detect")
+  )
+    return;
+  const options = job.options!;
   retry(id);
-  if(options.mode==="advanced") configure(id,{...options,...(isImage(job)?{imageQ:45}:{pdfQ:45})});
-  start(45,!!job.capped,options);
+  if (options.mode === "advanced")
+    configure(id, {
+      ...options,
+      ...(isImage(job) ? { imageQ: 45 } : { pdfQ: 45 }),
+    });
+  start(45, !!job.capped, options);
 }
 export function start(q: number, limit: boolean, shared = defaults) {
   if (items.some((j) => busy(j) || j.state === "detect")) return;
@@ -353,6 +377,13 @@ function encode(j: Job) {
       q: j.q,
       limit: j.capped,
       options: j.options,
+      fontAsset: subsetsFonts(j)
+        ? asset(
+            import.meta.env.DEV
+              ? "node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm"
+              : "pdf-font-subset.wasm",
+          )
+        : undefined,
     },
     ({ out, label, n, error, report }) => {
       if (label) {
@@ -469,7 +500,9 @@ export const usePendingDownloads = () =>
   useSyncExternalStore(
     (fn) => {
       events.add(fn);
-      return () => { events.delete(fn); };
+      return () => {
+        events.delete(fn);
+      };
     },
     () => pending.length > 0,
   );

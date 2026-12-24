@@ -8,6 +8,17 @@ const lock = JSON.parse(read("package-lock.json")).packages;
 const text = read("notices/THIRD-PARTY.txt");
 const html = read("Sathwik-Compressor.html");
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const fontWasm = fs.readFileSync(
+  "node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm",
+);
+assert.deepEqual(fs.readFileSync("dist/pdf-font-subset.wasm"), fontWasm);
+assert(
+  script.includes(
+    "data:application/wasm;base64," + fontWasm.toString("base64"),
+  ),
+);
+assert.match(html, /script-src '[^']+' 'wasm-unsafe-eval'/);
+assert.match(read("dist/_headers"), /script-src 'self' 'wasm-unsafe-eval'/);
 const sha = createHash("sha256").update(script).digest("base64");
 assert(
   html.includes("script-src 'sha256-" + sha + "'"),
@@ -17,7 +28,9 @@ const entry = read("dist/index.html").match(/src="(?:\.)?\/([^"]+\.js)"/)[1];
 const js = read("dist/" + entry);
 const copies = [text, read("dist/notices/THIRD-PARTY.txt"), js, script];
 const license = read("LICENSE").trimEnd();
-assert(license.startsWith("ISC License\n\nCopyright (c) 2026 Sathwik Studio\n"));
+assert(
+  license.startsWith("ISC License\n\nCopyright (c) 2026 Sathwik Studio\n"),
+);
 assert.equal(read("dist/LICENSE").trimEnd(), license);
 assert(js.includes(license) && script.includes(license), "Missing ISC notice");
 console.log("PASS Essential ISC in hosted files and standalone HTML");
@@ -25,6 +38,10 @@ assert.equal(copies[1], text);
 assert.equal(
   read("dist/notices/inventory.json"),
   read("notices/inventory.json"),
+);
+assert.equal(
+  read("dist/notices/HARFBUZZ-COPYING.txt"),
+  read("notices/HARFBUZZ-COPYING.txt"),
 );
 function required(block, label) {
   assert(block && block.length > 40, label);
@@ -35,6 +52,10 @@ function required(block, label) {
     );
   console.log("PASS", label);
 }
+required(
+  read("notices/HARFBUZZ-COPYING.txt").trim(),
+  "HarfBuzz native license",
+);
 assert.deepEqual(
   list.map((x) => x.name).sort(),
   Object.keys(lock)

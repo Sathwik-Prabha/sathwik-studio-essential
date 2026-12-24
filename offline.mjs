@@ -3,6 +3,9 @@ import { build } from "vite";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 const embedded = {};
+embedded["pdf-font-subset.wasm"] =
+  "data:application/wasm;base64," +
+  fs.readFileSync("node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm").toString("base64");
 for (const name of ["Alpine.jpg", "Field notes.pdf"]) {
   if (name === "_headers") continue;
   const type = {
@@ -43,6 +46,6 @@ const hash = createHash("sha256").update(script).digest("base64");
 const policy =
   "default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-" +
   hash +
-  "' ; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;  connect-src data:";
+  "' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;  connect-src data:";
 const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sathwik Studio · Offline Compressor</title><style>body{margin:0}${css}</style><div id="root"></div><script>${script}</script></html>`;
 fs.writeFileSync("Sathwik-Compressor.html", html);

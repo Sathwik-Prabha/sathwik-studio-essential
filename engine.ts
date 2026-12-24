@@ -9,6 +9,7 @@ import {
 } from "./preservation";
 import { target, defaults, type Options, type Report } from "./settings";
 import { png, exactPNG, checkedPNG } from "./png";
+import { subsetPDFFonts } from "./pdf-fonts";
 import {
   PDFDocument,
   PDFName,
@@ -118,7 +119,13 @@ async function picture(
     send({ estimate: Math.round((result.size * width * height) / (cw * ch)) });
   return embedded || estimate ? result : verified(result, width, height);
 }
-async function documentFile(file: File, q: number, o: Options, report: Report) {
+async function documentFile(
+  file: File,
+  q: number,
+  o: Options,
+  report: Report,
+  fontAsset?: string,
+) {
   progress("Parsing PDF");
   const input = await file.arrayBuffer();
   // Include unreferenced earlier revisions and direct dictionaries.
@@ -143,6 +150,7 @@ async function documentFile(file: File, q: number, o: Options, report: Report) {
   inspectPages(doc);
   await checkPageStreams(doc);
   const seen = new WeakSet<object>();
+  let simpleFontUsage = true;
   function guard(obj: unknown, depth = 0) {
     checkReference(doc, obj);
     if (
@@ -165,6 +173,12 @@ async function documentFile(file: File, q: number, o: Options, report: Report) {
       checkReference(doc, item);
       const v = doc.context.lookup(item);
       const key = k.decodeText();
+      if (
+        ["AP", "PatternType", "CharProcs"].includes(key) ||
+        (key === "Font" && v instanceof PDFArray) ||
+        (key === "Subtype" && String(v) === "/Form")
+      )
+        simpleFontUsage = false;
       if (key === "A" && v instanceof PDFDict) {
         const action = String(v.lookup(name("S")));
         if (v.has(name("Next")) || !["/URI", "/GoTo"].includes(action))
@@ -234,6 +248,16 @@ async function documentFile(file: File, q: number, o: Options, report: Report) {
     }
   }
   for (const [, obj] of all) guard(obj);
+  let fonts = 0;
+  const strongerPDF = o.mode === "advanced" && o.pdfSubset;
+  if (strongerPDF && simpleFontUsage && fontAsset) {
+    progress("Optimizing embedded fonts");
+    try {
+      fonts = await subsetPDFFonts(doc, fontAsset);
+    } catch {
+      /* Preserve fonts if analysis is inconclusive. */
+    }
+  }
   const layout = (d: PDFDocument) =>
     JSON.stringify(
       d
@@ -345,7 +369,11 @@ async function documentFile(file: File, q: number, o: Options, report: Report) {
   if (layout(await verifyPDF(doc, result)) !== originalLayout)
     fail("PDF page structure changed");
   report.detail =
-    doc.getPageCount() + " page(s) · " + optimized + " JPEG(s) optimized";
+    doc.getPageCount() +
+    " page(s) · " +
+    optimized +
+    " JPEG(s) optimized" +
+    (strongerPDF ? " · " + fonts + " font(s) subset" : "");
   return new Blob([asBytes(result)], { type: "application/pdf" });
 }
 // Allow trailing NUL padding without accepting a thumbnail EOI inside EXIF.
@@ -386,6 +414,7 @@ async function optimize(
   o: Options,
   q: number,
   limit: boolean,
+  fontAsset?: string,
 ) {
   const report: Report = { attempts: 0 };
   const goal = target(o),
@@ -411,7 +440,7 @@ async function optimize(
           (exact ? "checking pixels" : "quality " + quality),
       );
       const candidate = pdf
-        ? await documentFile(file, quality, o, info)
+        ? await documentFile(file, quality, o, info, fontAsset)
         : await picture(
             file,
             quality,
@@ -495,7 +524,16 @@ self.onmessage = async ({ data }) => {
       await picture(file, q, kind, limit, true, false, data.options);
       return;
     }
-    send(await optimize(file, kind, data.options ?? defaults, q, limit));
+    send(
+      await optimize(
+        file,
+        kind,
+        data.options ?? defaults,
+        q,
+        limit,
+        data.fontAsset,
+      ),
+    );
   } catch (e) {
     send({
       error:

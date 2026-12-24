@@ -15,6 +15,14 @@ for (const [path, pkg] of Object.entries(lock)) {
     .filter((f) => /^(license|notice|copying|ofl)/i.test(f))
     .sort();
   for (const f of sources) section.push(read(path + "/" + f));
+  if (name === "harfbuzzjs") {
+    section.push(
+      "This app embeds only the HarfBuzz subsetter binary.",
+      "HarfBuzz source revision: https://github.com/harfbuzz/harfbuzz/tree/35f656a1a2bab548ea7f54a6dd3fba2b09680d14",
+      "JavaScript package build source: https://github.com/harfbuzz/harfbuzzjs/tree/3f162fa2c6ba68b40839fe2c11502a26632e20df",
+      read("notices/HARFBUZZ-COPYING.txt"),
+    );
+  }
   if (name === "gsap") {
     for (const f of ["gsap-core.js", "CSSPlugin.js"]) {
       const banner = read(path + "/" + f).match(/\/\*![\s\S]*?\*\//)?.[0];

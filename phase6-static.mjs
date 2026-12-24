@@ -18,3 +18,7 @@ assert(
 );
 fs.cpSync("notices", "dist/notices", { recursive: true });
 fs.copyFileSync("LICENSE", "dist/LICENSE");
+fs.copyFileSync(
+  "node_modules/harfbuzzjs/dist/harfbuzz-subset.wasm",
+  "dist/pdf-font-subset.wasm",
+);
