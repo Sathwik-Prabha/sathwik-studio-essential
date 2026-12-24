@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { launch, url, evidence } from "./browser.mjs";
+import { launch, files, url, evidence } from "./browser.mjs";
 
 const target =
   process.env.PORTABLE === "1"
@@ -32,9 +32,16 @@ try {
     });
     await p.goto(target);
     const samples = p.getByRole("button", { name: "Try sample files" });
-    assert.equal(await samples.innerText(), "Try sample files");
-    assert.ok((await samples.boundingBox()).height >= 44);
-    await p.getByRole("button", { name: "Try sample files" }).click();
+    if (process.env.PORTABLE === "1") {
+      await samples.click();
+    } else {
+      assert.equal(await samples.count(), 0);
+      const [chooser] = await Promise.all([
+        p.waitForEvent("filechooser"),
+        p.getByRole("button", { name: /^(Choose|Add) files$/ }).click(),
+      ]);
+      await chooser.setFiles(files.slice(0, 2));
+    }
     await p.waitForFunction(
       () => document.querySelectorAll(".job.ready").length === 2,
     );

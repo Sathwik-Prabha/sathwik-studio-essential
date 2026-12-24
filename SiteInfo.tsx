@@ -106,10 +106,9 @@ export function SiteInfo({ page }: { page: InfoPage }) {
             </p>
             <h2>Visiting this site</h2>
             <p>
-              The online edition loads the app and fetches built-in examples
-              when you choose Try sample. Essential has no app analytics.
-              Cloudflare Pages serves the site and may process ordinary
-              connection data such as your IP address. See{" "}
+              The online edition loads the app when you visit. Essential has no
+              app analytics. Cloudflare Pages serves the site and may process
+              ordinary connection data such as your IP address. See{" "}
               <a href="https://www.cloudflare.com/privacypolicy/">
                 Cloudflare’s privacy policy
               </a>
@@ -167,7 +166,8 @@ export function SiteInfo({ page }: { page: InfoPage }) {
               For a compression, download, or accessibility problem,{" "}
               <a href={repo + "/issues/new"}>open a GitHub issue</a>. Include
               your device, browser, file type, settings, and steps to reproduce
-              the problem. Use a built-in sample or a synthetic file.
+              the problem. Use a synthetic file or a sample from the standalone
+              edition.
             </p>
             <p>
               GitHub issues are public. Keep personal files, private

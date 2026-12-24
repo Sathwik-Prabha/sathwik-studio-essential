@@ -1,6 +1,6 @@
 # Sathwik Studio Essential
 
-Compress still images and PDFs in your browser. Try the two built-in illustrations, compare an image side by side, then save files individually or as a ZIP. The portable HTML also works without a connection.
+Compress still images and PDFs in your browser. Add your files, compare images side by side, and save individually or as a ZIP. The portable HTML works without a connection and includes two optional examples.
 
 ![Desktop view of the compressor](docs/desktop.png)
 
@@ -56,7 +56,7 @@ The suites run sequentially. They cover offline downloads, ZIP contents, duplica
 
 ## Privacy and distribution
 
-Compression runs locally. A hosted visit loads application assets, and trying the examples loads the samples. A host can log those requests. No account or analytics is required. Downloads, browser caches, extensions and file metadata remain under your control. Use trusted files.
+Compression runs locally. A hosted visit loads application assets. A host can log those requests. No account or analytics is required. Downloads, browser caches, extensions and file metadata remain under your control. Use trusted files.
 
 ## License and contributions
 

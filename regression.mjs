@@ -23,27 +23,6 @@ try {
     state = (s) => wait('[data-outcome="' + s + '"]'),
     retry = () => click("[aria-label^=Retry]");
   const count = async (s, n) => assert.equal(await p.locator(s).count(), n);
-  await input(files[0]);
-  await wait(".ready");
-  await p.evaluate(() => {
-    const request = window.fetch;
-    window.fetch = async (...args) => {
-      if (!String(args[0]).endsWith("Alpine.jpg")) return request(...args);
-      const response = await request(args[0]);
-      await new Promise((r) => (window.release = r));
-      return response;
-    };
-  });
-  await click(".sample");
-  await p.waitForFunction(() => !!window.release);
-  await clear();
-  await p.evaluate(() => window.release());
-  await p.waitForTimeout(400);
-  await count(".job", 0);
-  console.log(
-    "PASS delayed sample response ignored even when abort is ignored",
-  );
-  await p.reload();
   const buffer = (name, buffer) => ({
     name,
     buffer: Buffer.from(buffer),

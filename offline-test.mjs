@@ -22,6 +22,26 @@ try {
   await p.goto(pathToFileURL(artifact).href);
   assert.equal(new URL(p.url()).protocol, "file:");
   assert.equal(await p.evaluate(() => navigator.onLine), false);
+  await p.setInputFiles("[type=file]", files[0]);
+  await p.waitForSelector(".ready");
+  await p.evaluate(() => {
+    const request = window.fetch;
+    window.fetch = async (...args) => {
+      const response = await request(...args);
+      if (String(args[0]).startsWith("data:image/jpeg;")) {
+        await new Promise(resolve => (window.releaseSample = resolve));
+      }
+      return response;
+    };
+  });
+  await p.click(".sample");
+  await p.waitForFunction(() => !!window.releaseSample);
+  await p.click(".clear");
+  await p.evaluate(() => window.releaseSample());
+  await p.waitForTimeout(400);
+  assert.equal(await p.locator(".job").count(), 0);
+  console.log("PASS canceled offline sample ignores a delayed response");
+  await p.reload();
   await p.click(".sample");
   await p.click(".primary");
   await p.waitForFunction(() => !document.querySelector(".stop"));

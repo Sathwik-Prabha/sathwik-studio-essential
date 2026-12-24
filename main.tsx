@@ -65,6 +65,7 @@ import "@fontsource-variable/inter/index.css";
 import "./style.css";
 import "./controls.css";
 import "./studio.css";
+const hasEmbeddedSamples = asset("Alpine.jpg").startsWith("data:");
 const info = [
   {
     name: "Images",
@@ -481,15 +482,17 @@ function App() {
             <h1 id="compressor-title" tabIndex={-1}>File compressor</h1>
             <p>Compress images and PDFs directly in your browser.</p>
           </div>
-          <button
-            className="sample"
-            aria-label="Try sample files"
-            onClick={samples}
-            disabled={fixed || jobs.length >= 10}
-          >
-            <Play />
-            <span>Try sample files</span>
-          </button>
+          {hasEmbeddedSamples && (
+            <button
+              className="sample"
+              aria-label="Try sample files"
+              onClick={samples}
+              disabled={fixed || jobs.length >= 10}
+            >
+              <Play />
+              <span>Try sample files</span>
+            </button>
+          )}
         </div>
         <input
           hidden
@@ -1201,8 +1204,9 @@ function App() {
                 <h2>How it works</h2>
                 <h3>1. Choose your files</h3>
                 <p>
-                  Drop up to 10 files here, or try the samples. Files are
-                  checked by their content. Processing happens in your browser.
+                  Add or drop up to 10 files.
+                  {hasEmbeddedSamples && " You can also try the built-in examples."}
+                  {" Files are checked by their content and processed in your browser."}
                 </p>
                 <h3>2. Adjust and compress</h3>
                 <p>

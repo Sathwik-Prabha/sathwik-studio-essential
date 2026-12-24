@@ -26,9 +26,11 @@ try {
         .waitFor();
       await p.getByLabel("Dismiss", { exact: true }).click();
     };
-    await p.click(".sample");
+    const addPair = () =>
+      offline ? p.click(".sample") : input.setInputFiles(files.slice(0, 2));
+    await addPair();
     await count(2);
-    await p.click(".sample");
+    await addPair();
     await notice(2);
     await count(2);
     await input.setInputFiles(files[0]);

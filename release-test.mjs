@@ -54,7 +54,7 @@ try {
   };
   const issues = await check("narrow");
   await p.tap('[aria-label="Dark mode"]');
-  await p.tap(".sample");
+  await p.setInputFiles("[type=file]", files.slice(0, 2));
   await p.waitForSelector(".ready");
   await p.selectOption(".mode", "advanced");
   await p.waitForSelector("dialog[open]");
