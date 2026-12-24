@@ -400,6 +400,61 @@ footer {
 footer svg {
   color: var(--green);
 }
+.site-footer {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.site-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.site-footer svg {
+  flex-shrink: 0;
+}
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 16px;
+}
+.info-links a,
+.info-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.info-links a,
+.info-page a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.info-links a[aria-current] {
+  font-weight: 700;
+}
+.info-page {
+  max-width: 760px;
+  padding-top: 20px;
+  padding-bottom: 32px;
+}
+.info-page section {
+  padding: clamp(16px, 4vw, 32px);
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.info-page h1 {
+  margin: 0 0 16px;
+}
+.info-page h2 {
+  font-size: 1.125rem;
+}
+.info-page p {
+  line-height: 1.65;
+}
 /* Queue and file inspection */
 .queue {
   padding: 13px 22px 5px;

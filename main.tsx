@@ -1,5 +1,6 @@
 import { byteCount, SizeGuide, useSizes, estimateLine } from "./SizeGuide";
 import { Editor } from "./Editor";
+import { currentInfoPage, InfoLinks, SiteInfo } from "./SiteInfo";
 import { defaults, description, target, type Options } from "./settings";
 import { configure } from "./queue";
 import { createRoot } from "react-dom/client";
@@ -199,6 +200,21 @@ function originalCopy(j: Job) {
   return new File([j.file], base + "." + suffix, { type: j.file.type });
 }
 function App() {
+  const [infoPage, setInfoPage] = useState(currentInfoPage);
+  useEffect(() => {
+    const onNavigate = () => setInfoPage(currentInfoPage());
+    window.addEventListener("hashchange", onNavigate);
+    return () => window.removeEventListener("hashchange", onNavigate);
+  }, []);
+  const infoWasOpen = useRef(false);
+  useEffect(() => {
+    if (infoPage || infoWasOpen.current) {
+      const heading = document.getElementById(infoPage ? "info-title" : "compressor-title");
+      window.scrollTo(0, 0);
+      heading?.focus({ preventScroll: true });
+    }
+    infoWasOpen.current = !!infoPage;
+  }, [infoPage]);
   const [shared, share] = useState<Options>(defaults),
     [editor, edit] = useState<{ job?: Job; initial: Options } | null>(null);
   const [q, quality] = useState(75),
@@ -393,6 +409,7 @@ function App() {
       onDrop={(e) => {
         e.preventDefault();
         over(false);
+        if (infoPage) return;
         if (!fixed) pick(Array.from(e.dataTransfer.files));
         else alert("Finish or cancel this batch before adding more files.");
       }}
@@ -446,10 +463,10 @@ function App() {
           </button>
         </div>
       </header>
-      <main className="wrap">
+      <main className="wrap" hidden={!!infoPage}>
         <div className="heading line">
           <div>
-            <h1>File compressor</h1>
+            <h1 id="compressor-title" tabIndex={-1}>File compressor</h1>
             <p>Compress images and PDFs directly in your browser.</p>
           </div>
           <button
@@ -1120,11 +1137,12 @@ function App() {
             </div>
           </section>
         )}
-        <footer>
-          <ShieldCheck />
-          Your files stay on this device. Nothing is uploaded.
+        <footer className="site-footer">
+          <div><ShieldCheck aria-hidden /> Your files stay on this device. Nothing is uploaded.</div>
+          <InfoLinks />
         </footer>
       </main>
+      {infoPage && <SiteInfo page={infoPage} />}
       <dialog
         ref={dialog}
         onCancel={() => closeDialog()}
