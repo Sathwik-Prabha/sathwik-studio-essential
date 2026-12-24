@@ -273,6 +273,9 @@ async function documentFile(
   const originalLayout = layout(doc);
   let optimized = 0;
   let pixels = 0;
+  let skippedByBudget = 0;
+  const scanMode = o.mode === "advanced" && o.pdfScans;
+  const pixelBudget = scanMode ? 500_000_000 : 120_000_000;
   for (let i = 0; i < objects.length; i++) {
     const [ref, raw] = objects[i],
       s = raw as PDFRawStream,
@@ -323,9 +326,17 @@ async function documentFile(
       Number(value("Width")) * Number(value("Height")) <= 16000000
     ) {
       try {
-        const blob = new Blob([asBytes(s.contents)], { type: "image/jpeg" });
-        if ((pixels += +value("Width") * +value("Height")) > 120000000)
+        const surface = +value("Width") * +value("Height");
+        if (
+          scanMode
+            ? pixels + surface > pixelBudget
+            : (pixels += surface) > pixelBudget
+        ) {
+          skippedByBudget++;
           continue;
+        }
+        if (scanMode) pixels += surface;
+        const blob = new Blob([asBytes(s.contents)], { type: "image/jpeg" });
         const dimensions = await createImageBitmap(blob);
         const safe =
           dimensions.width === +value("Width") &&
@@ -333,14 +344,17 @@ async function documentFile(
         dimensions.close();
         if (!safe) continue;
         const out = await picture(blob, q, "jpg", false, false, true, o);
-        const bmp = await createImageBitmap(out);
         if (out.size < s.contents.length) {
-          bytes = new Uint8Array(await out.arrayBuffer());
-          d.set(name("Width"), PDFNumber.of(bmp.width));
-          d.set(name("Height"), PDFNumber.of(bmp.height));
-          optimized++;
+          const bmp = await createImageBitmap(out);
+          try {
+            bytes = new Uint8Array(await out.arrayBuffer());
+            d.set(name("Width"), PDFNumber.of(bmp.width));
+            d.set(name("Height"), PDFNumber.of(bmp.height));
+            optimized++;
+          } finally {
+            bmp.close();
+          }
         }
-        bmp.close();
       } catch {
         /* Keep streams which cannot be decoded safely. */
       }
@@ -373,7 +387,10 @@ async function documentFile(
     " page(s) · " +
     optimized +
     " JPEG(s) optimized" +
-    (strongerPDF ? " · " + fonts + " font(s) subset" : "");
+    (strongerPDF ? " · " + fonts + " font(s) subset" : "") +
+    (scanMode && skippedByBudget
+      ? " · " + skippedByBudget + " kept at processing limit"
+      : "");
   return new Blob([asBytes(result)], { type: "application/pdf" });
 }
 // Allow trailing NUL padding without accepting a thumbnail EOI inside EXIF.

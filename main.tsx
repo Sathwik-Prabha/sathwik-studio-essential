@@ -5,6 +5,7 @@ import {
   defaults,
   description,
   maximumPDF,
+  readablePDF,
   target,
   type Options,
 } from "./settings";
@@ -731,6 +732,21 @@ function App() {
                       </button>
                       {ready.some((j) => j.kind === "pdf" && !j.custom) && (
                         <div className="overview">
+                          <button
+                            onClick={() =>
+                              edit({
+                                initial: {
+                                  ...defaults,
+                                  ...readablePDF,
+                                  mode: "advanced",
+                                  imageQ: q,
+                                  max: limit ? 1920 : 0,
+                                },
+                              })
+                            }
+                          >
+                            Readable PDF scans <ChevronRight aria-hidden />
+                          </button>
                           <button
                             onClick={() =>
                               edit({

@@ -211,6 +211,10 @@ function launch(
       start: begin,
       exclusive:
         (mode === "run" && subsetsFonts(j)) ||
+        (mode === "run" &&
+          j.kind === "pdf" &&
+          j.options?.mode === "advanced" &&
+          j.options.pdfScans === true) ||
         (mode === "zip"
           ? (params as { files: File[] }).files.reduce((n, f) => n + f.size, 0)
           : j.file.size) >= 10e6,

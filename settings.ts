@@ -13,6 +13,7 @@ export type Options = {
   strip: boolean;
   pdfMax: number;
   pdfSubset: boolean;
+  pdfScans?: boolean;
 };
 export const defaults: Options = {
   mode: "quick",
@@ -30,7 +31,18 @@ export const defaults: Options = {
   pdfMax: 0,
   pdfSubset: false,
 };
-export const maximumPDF = { pdfQ: 45, pdfMax: 320, pdfSubset: true } as const;
+export const maximumPDF = {
+  pdfQ: 45,
+  pdfMax: 320,
+  pdfSubset: true,
+  pdfScans: false,
+} as const;
+export const readablePDF = {
+  pdfQ: 45,
+  pdfMax: 1680,
+  pdfSubset: false,
+  pdfScans: true,
+} as const;
 export function target(o: Options) {
   return o.mode === "target" ? o.bytes : 0;
 }
@@ -55,6 +67,7 @@ export function description(o: Options, k: string, q: number, limit: boolean) {
       quality(o.pdfQ) +
       " · " +
       cap(o.pdfMax) +
+      (o.mode === "advanced" && o.pdfScans ? " · readable scans" : "") +
       (o.mode === "advanced" && o.pdfSubset
         ? " · font subsetting where supported"
         : "")

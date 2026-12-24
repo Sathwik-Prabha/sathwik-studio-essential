@@ -1,6 +1,11 @@
 import { byteCount, SizeGuide, useSizes } from "./SizeGuide";
 import { useState } from "react";
-import { maximumPDF, pngResizeConflict, type Options } from "./settings";
+import {
+  maximumPDF,
+  readablePDF,
+  pngResizeConflict,
+  type Options,
+} from "./settings";
 import { isImage, type Job } from "./queue";
 
 export function Editor({
@@ -71,7 +76,7 @@ export function Editor({
         >
           <option value="0">Original resolution</option>
           {(key === "pdfMax"
-            ? [3840, 2560, 1920, 1280, 960, 640, 320]
+            ? [3840, 2560, 1920, 1680, 1280, 960, 640, 320]
             : [3840, 2560, 1920, 1280, 960, 640]
           ).map((n) => (
             <option key={n} value={n}>
@@ -329,12 +334,13 @@ export function Editor({
                 <button
                   type="button"
                   key={n}
-                  aria-pressed={!o.pdfSubset && o.pdfQ === n}
+                  aria-pressed={!o.pdfSubset && !o.pdfScans && o.pdfQ === n}
                   onClick={() =>
                     update({
                       pdfQ: n,
                       pdfSubset: false,
-                      pdfMax: o.pdfSubset ? 0 : o.pdfMax,
+                      pdfScans: false,
+                      pdfMax: o.pdfSubset || o.pdfScans ? 0 : o.pdfMax,
                     })
                   }
                 >
@@ -348,6 +354,13 @@ export function Editor({
               >
                 Maximum savings
               </button>
+              <button
+                type="button"
+                aria-pressed={!!o.pdfScans}
+                onClick={() => update(readablePDF)}
+              >
+                Readable scans
+              </button>
             </div>
           )}
           <div className="fields">
@@ -359,6 +372,13 @@ export function Editor({
               Maximum savings subsets supported embedded fonts and reduces image
               resolution. Text stays selectable where the original has
               selectable text. Check diagrams and scans before sharing.
+            </p>
+          )}
+          {!goal && o.pdfScans && (
+            <p>
+              Readable scans processes eligible JPEG scans one at a time using a
+              higher document processing budget. Check small handwriting and
+              diagram labels in the result.
             </p>
           )}
           <p>
