@@ -44,6 +44,18 @@ export const readablePDF = {
   pdfScans: true,
 } as const;
 export const compactScanPDF = { ...readablePDF, pdfMax: 960 } as const;
+export const sharperScanPDF = { ...readablePDF, pdfMax: 1280 } as const;
+export function quickQuality(kind: string, manual: number | null) {
+  return manual ?? (kind === "jpg" || kind === "webp" ? 65 : 75);
+}
+export function quickPDFOptions(base: Options, manual: number | null): Options {
+  return {
+    ...base,
+    pdfMax: manual === null ? sharperScanPDF.pdfMax : 0,
+    pdfQ: manual === null ? sharperScanPDF.pdfQ : defaults.pdfQ,
+  };
+}
+export type SizeRange = { low: number; high: number };
 export function target(o: Options) {
   return o.mode === "target" ? o.bytes : 0;
 }

@@ -7,7 +7,13 @@ import {
   verifyPDF,
   plainJPEG,
 } from "./preservation";
-import { target, defaults, type Options, type Report } from "./settings";
+import {
+  target,
+  defaults,
+  type Options,
+  type Report,
+  type SizeRange,
+} from "./settings";
 import { png, exactPNG, checkedPNG } from "./png";
 import { subsetPDFFonts } from "./pdf-fonts";
 import { isScannedPDF } from "./scan-pdf";
@@ -117,8 +123,10 @@ async function picture(
   canvas.width = canvas.height = 1;
   if (result.type !== mime[kind])
     fail("Encoder unavailable. Try current Chrome or Edge.");
-  if (estimate)
-    send({ estimate: Math.round((result.size * width * height) / (cw * ch)) });
+  if (estimate) {
+    const bytes = Math.round((result.size * width * height) / (cw * ch));
+    send({ estimate: { low: bytes, high: bytes } });
+  }
   return embedded || estimate ? result : verified(result, width, height);
 }
 async function documentFile(
@@ -127,6 +135,7 @@ async function documentFile(
   o: Options,
   report: Report,
   fontAsset?: string,
+  onEstimate?: (range: SizeRange | undefined) => void,
 ) {
   progress("Parsing PDF");
   const input = await file.arrayBuffer();
@@ -285,9 +294,24 @@ async function documentFile(
     }
   }
   const scanMode = autoScan || (o.mode === "advanced" && o.pdfScans);
-  const scanCap = q <= 45 ? 1280 : q <= 75 ? 1680 : 1920;
-  const imageOptions = autoScan ? { ...o, pdfMax: scanCap } : o;
-  const imageQuality = autoScan && q <= 75 ? Math.min(q, 55) : q;
+  const scanCap = o.pdfMax || (q <= 45 ? 1280 : q <= 75 ? 1680 : 1920);
+  const imageOptions =
+    o.mode === "quick" ? { ...o, pdfMax: autoScan ? scanCap : 0 } : o;
+  const imageQuality = autoScan
+    ? o.pdfMax
+      ? o.pdfQ
+      : q <= 75
+        ? Math.min(q, 55)
+        : q
+    : q;
+  if (onEstimate) {
+    onEstimate(
+      autoScan
+        ? await estimateScan(file.size, objects, imageQuality, imageOptions)
+        : undefined,
+    );
+    return file;
+  }
   const pixelBudget = scanMode ? 500_000_000 : 120_000_000;
   const unwrapBudget = { remaining: 64 * 1024 * 1024 };
   for (let i = 0; i < objects.length; i++) {
@@ -295,18 +319,8 @@ async function documentFile(
       s = raw as PDFRawStream,
       d = s.dict;
     const value = (key: string) => String(d.get(name(key)));
-    const filter = d.lookup(name("Filter"));
-    const directJPEG =
-      String(filter) === "/DCTDecode" ||
-      (filter instanceof PDFArray &&
-        filter.size() === 1 &&
-        String(filter.lookup(0)) === "/DCTDecode");
-    const wrappedJPEG =
-      filter instanceof PDFArray &&
-      filter.size() === 2 &&
-      String(filter.lookup(0)) === "/FlateDecode" &&
-      String(filter.lookup(1)) === "/DCTDecode" &&
-      supportedWrappedJPEGParameters(d.lookup(name("DecodeParms")));
+    const encoding = pdfJPEGEncoding(s);
+    const wrappedJPEG = encoding === "wrapped";
     let jpeg = s.contents;
     if (String(d.lookup(name("Subtype"))) === "/Image") {
       const w = Number(String(d.lookup(name("Width")))),
@@ -327,7 +341,7 @@ async function documentFile(
         }
         jpeg = unwrapped;
       }
-      if (directJPEG || wrappedJPEG) {
+      if (encoding) {
         const header = await validateImageHeader(
           new Blob([asBytes(jpeg.subarray(0, 1048576))]),
           "jpg",
@@ -337,20 +351,7 @@ async function documentFile(
       }
     }
     let bytes: Uint8Array | undefined;
-    if (
-      value("Subtype") === "/Image" &&
-      (directJPEG || wrappedJPEG) &&
-      value("ColorSpace") === "/DeviceRGB" &&
-      value("BitsPerComponent") === "8" &&
-      !d.has(name("Decode")) &&
-      !d.has(name("Mask")) &&
-      !d.has(name("SMask")) &&
-      !d.has(name("SMaskInData")) &&
-      (wrappedJPEG || !d.has(name("DecodeParms"))) &&
-      s.contents.length > 8000 &&
-      plainJPEG(jpeg) &&
-      Number(value("Width")) * Number(value("Height")) <= 16000000
-    ) {
+    if (encoding && eligiblePDFJPEG(s, wrappedJPEG) && plainJPEG(jpeg)) {
       try {
         const surface = +value("Width") * +value("Height");
         if (
@@ -432,6 +433,125 @@ async function documentFile(
       : "");
   if (autoScan) report.actualQuality = imageQuality;
   return new Blob([asBytes(result)], { type: "application/pdf" });
+}
+function pdfJPEGEncoding(stream: PDFRawStream) {
+  const name = PDFName.of;
+  const filter = stream.dict.lookup(name("Filter"));
+  if (String(filter) === "/DCTDecode") return "direct";
+  if (!(filter instanceof PDFArray)) return;
+  if (filter.size() === 1 && String(filter.lookup(0)) === "/DCTDecode")
+    return "direct";
+  if (
+    filter.size() === 2 &&
+    String(filter.lookup(0)) === "/FlateDecode" &&
+    String(filter.lookup(1)) === "/DCTDecode" &&
+    supportedWrappedJPEGParameters(stream.dict.lookup(name("DecodeParms")))
+  )
+    return "wrapped";
+}
+
+function eligiblePDFJPEG(stream: PDFRawStream, wrapped: boolean) {
+  const d = stream.dict;
+  const value = (key: string) => String(d.lookup(PDFName.of(key)));
+  const has = (key: string) => d.has(PDFName.of(key));
+  return (
+    value("Subtype") === "/Image" &&
+    value("ColorSpace") === "/DeviceRGB" &&
+    value("BitsPerComponent") === "8" &&
+    !["Decode", "Mask", "SMask", "SMaskInData"].some(has) &&
+    (wrapped || !has("DecodeParms")) &&
+    stream.contents.length > 8000 &&
+    Number(value("Width")) * Number(value("Height")) <= 16000000
+  );
+}
+
+async function estimateScan(
+  original: number,
+  objects: [unknown, unknown][],
+  quality: number,
+  options: Options,
+): Promise<SizeRange | undefined> {
+  const name = PDFName.of;
+  const scans: {
+    stream: PDFRawStream;
+    wrapped: boolean;
+    width: number;
+    height: number;
+    end: number;
+  }[] = [];
+  let streamBytes = 0;
+  let pixels = 0;
+  for (const [, stream] of objects) {
+    if (!(stream instanceof PDFRawStream)) continue;
+    const encoding = pdfJPEGEncoding(stream);
+    const wrapped = encoding === "wrapped";
+    if (!encoding || !eligiblePDFJPEG(stream, wrapped)) continue;
+    if (!wrapped && !plainJPEG(stream.contents)) continue;
+    const width = Number(String(stream.dict.lookup(name("Width"))));
+    const height = Number(String(stream.dict.lookup(name("Height"))));
+    if (
+      !Number.isSafeInteger(width) ||
+      !Number.isSafeInteger(height) ||
+      Math.min(width, height) < 1 ||
+      Math.max(width, height) > 12000
+    )
+      return;
+    streamBytes += stream.contents.length;
+    pixels += width * height;
+    scans.push({ stream, wrapped, width, height, end: streamBytes });
+  }
+  // Sparse eligible streams or a batch that would hit the encoder budget
+  // do not provide enough information for a useful size range.
+  if (
+    !scans.length ||
+    streamBytes > original ||
+    streamBytes < original / 2 ||
+    pixels > 500_000_000
+  )
+    return;
+  const samples = Math.min(6, scans.length);
+  const ratios = [];
+  const budget = { remaining: 24 * 1024 * 1024 };
+  let sampledPixels = 0;
+  const selected = new Set(
+    Array.from({ length: samples }, (_, i) =>
+      scans.find(({ end }) => end >= ((i + 0.5) * streamBytes) / samples)!,
+    ),
+  );
+  for (const { stream, wrapped, width, height } of selected) {
+    if ((sampledPixels += width * height) > 48_000_000) break;
+    const jpeg = wrapped
+      ? await unwrapJPEG(stream.contents, budget)
+      : stream.contents;
+    if (!jpeg || !plainJPEG(jpeg)) return;
+    const image = new Blob([asBytes(jpeg)], { type: "image/jpeg" });
+    const header = await validateImageHeader(image, "jpg");
+    if (header.w !== width || header.h !== height) return;
+    const encoded = await picture(
+      image,
+      quality,
+      "jpg",
+      false,
+      false,
+      true,
+      options,
+    );
+    ratios.push(Math.min(1, encoded.size / stream.contents.length));
+  }
+  if (ratios.length < Math.min(3, samples)) return;
+  const overhead = original - streamBytes;
+  // Pad the observed smallest and largest ratios for unsampled content and
+  // PDF container changes. These are approximate bounds, not target limits.
+  return {
+    low: Math.max(
+      1,
+      Math.floor((overhead + streamBytes * Math.min(...ratios)) * 0.85),
+    ),
+    high: Math.min(
+      original,
+      Math.ceil((overhead + streamBytes * Math.max(...ratios)) * 1.15),
+    ),
+  };
 }
 // A null Flate entry means no predictor. Accept only the non-decoding Quality
 // hint for JPEG. Keep ColorTransform and other custom parameters untouched.
@@ -638,7 +758,17 @@ self.onmessage = async ({ data }) => {
     const kind = await identify(file);
     if (kind !== "pdf") await validateImageHeader(file, kind);
     if (mode === "estimate") {
-      await picture(file, q, kind, limit, true, false, data.options);
+      if (kind === "pdf") {
+        await documentFile(
+          file,
+          q,
+          data.options ?? defaults,
+          { attempts: 0 },
+          undefined,
+          (estimate) =>
+            send(estimate ? { estimate } : { error: "Estimate unavailable" }),
+        );
+      } else await picture(file, q, kind, limit, true, false, data.options);
       return;
     }
     send(

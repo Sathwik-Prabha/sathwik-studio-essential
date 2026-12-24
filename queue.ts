@@ -1,4 +1,12 @@
-import { defaults, target, type Options, type Report } from "./settings";
+import {
+  defaults,
+  quickPDFOptions,
+  quickQuality,
+  target,
+  type Options,
+  type Report,
+  type SizeRange,
+} from "./settings";
 import { detect } from "./detect";
 import source from "virtual:compressor-engine";
 import { schedule } from "./scheduler";
@@ -189,7 +197,13 @@ function launch(
           Number.isSafeInteger(data.report?.attempts)
         )
           receive({ out: data.out, report: data.report });
-        else if (mode === "estimate" && Number.isFinite(data.estimate))
+        else if (
+          mode === "estimate" &&
+          Number.isSafeInteger(data.estimate?.low) &&
+          Number.isSafeInteger(data.estimate?.high) &&
+          data.estimate.low > 0 &&
+          data.estimate.high >= data.estimate.low
+        )
           receive({ estimate: data.estimate });
         else if (mode === "zip" && blob(data.zip)) receive({ zip: data.zip });
         else failed();
@@ -210,6 +224,7 @@ function launch(
     release = schedule({
       start: begin,
       exclusive:
+        (mode === "estimate" && j.kind === "pdf") ||
         (mode === "run" && subsetsFonts(j)) ||
         (mode === "run" &&
           j.kind === "pdf" &&
@@ -299,7 +314,11 @@ export async function add(selection: File[], signal: AbortSignal) {
   }
   return notice;
 }
-export function estimate(j: Job, o: Options, done: (n: number) => void) {
+export function estimate(
+  j: Job,
+  o: Options,
+  done: (range: SizeRange | null) => void,
+) {
   if (
     items.some(busy) ||
     !items.some((i) => i.id === j.id && i.state === "ready")
@@ -310,7 +329,7 @@ export function estimate(j: Job, o: Options, done: (n: number) => void) {
     "estimate",
     { q: o.imageQ, limit: false, options: o },
     ({ label, estimate }) => {
-      if (!label) done(estimate || 0);
+      if (!label) done(estimate ?? null);
     },
   );
 }
@@ -324,7 +343,7 @@ export function canStrengthen(j: Job) {
     !!j.options &&
     j.options.mode !== "target" &&
     !(j.kind === "png" && j.options.pngExact) &&
-    (j.q ?? 0) > 45
+    (j.report?.actualQuality ?? j.q ?? 0) > 45
   );
 }
 export function tryStronger(id: number) {
@@ -345,14 +364,18 @@ export function tryStronger(id: number) {
     });
   start(45, !!job.capped, options);
 }
-export function start(q: number, limit: boolean, shared = defaults) {
+export function start(q: number | null, limit: boolean, shared = defaults) {
   if (items.some((j) => busy(j) || j.state === "detect")) return;
 
   set(
     items.map((j) => {
       if (j.state !== "ready") return j;
       stop(j.id);
-      const options = j.custom ?? shared;
+      const base = j.custom ?? shared;
+      const options =
+        base.mode === "quick" && j.kind === "pdf"
+          ? quickPDFOptions(base, q)
+          : base;
       return {
         ...j,
         state: "queued",
@@ -363,7 +386,7 @@ export function start(q: number, limit: boolean, shared = defaults) {
         capped: options.mode === "quick" && limit,
         q:
           options.mode === "quick"
-            ? q
+            ? quickQuality(j.kind, q)
             : isImage(j)
               ? options.imageQ
               : options.pdfQ,

@@ -14,9 +14,11 @@ Maximum PDF savings is optional. It reduces eligible embedded JPEGs to a 320 px 
 
 Readable PDF scans uses a 1680 px longest edge and 45% JPEG quality. Eligible scans are processed sequentially in an exclusive worker, with a 16 megapixel limit per optimized image and a 180-second processing deadline. It allows 500 megapixels of cumulative input instead of 120 megapixels. Images beyond the budget are kept and counted in the result. Check fine writing at your usual zoom.
 
-Compact PDF scans applies the same scan workflow at 960 px. Choose it for smaller files and check fine print before sharing. The actual PDF size appears after compression.
+Compact PDF scans applies the same scan workflow at 960 px. Sharper PDF scans uses 1280 px. Check fine print before sharing. The actual PDF size appears after compression.
 
-Quick detects straightforward image-only scans and processes eligible pages under the sequential scan budget. It uses a 1680 px longest edge and up to 55% JPEG quality at Balanced, 1280 px at Strong, and 1920 px at Light. Text PDFs and ambiguous page structures use the standard PDF path. Scan detection is conservative. Complex documents can still reach the processing budget or timeout.
+Quick Balanced uses 65% quality for JPEG and WebP and 75% for PNG. For detected image-only PDF scans, it uses a 1280 px longest edge and 45% JPEG quality under the sequential scan budget. Strong also uses 1280 px at 45% for detected scans, and Light uses 1920 px at 90%. Moving the quality slider selects a manual Quick setting. Text PDFs and ambiguous page structures use the standard PDF path. Scan detection is conservative. Complex documents can still reach the processing budget or timeout.
+
+Quick estimates scanned PDF size from a bounded sample of eligible images. Estimates may be unavailable for mixed or complex PDFs and can differ from the actual download size.
 
 Eligible PDF JPEGs can be stored directly or inside a simple Flate wrapper. The wrapper is decoded within an 8 MiB per-image and 64 MiB cumulative budget per pass. Custom filter parameters, including color transforms and predictors, are kept as-is. A failed integrity check on a supported wrapper withholds the output. If a pass does not save enough, the app reports no meaningful size reduction and keeps the original.
 

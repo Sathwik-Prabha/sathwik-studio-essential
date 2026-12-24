@@ -34,21 +34,46 @@ try {
   );
   const original = fs.readFileSync(source);
   await page.locator('input[type="file"]').setInputFiles(source);
-  const compact = process.env.PDF_SCAN_COMPACT === "1";
+  const shortcut =
+    process.env.PDF_SCAN_SHORTCUT ??
+    (process.env.PDF_SCAN_COMPACT === "1" ? "960" : undefined);
+  const scanButtons = {
+    960: "Compact PDF scans · 960 px",
+    1280: "Sharper PDF scans · 1280 px",
+  };
+  if (shortcut) assert.ok(Object.hasOwn(scanButtons, shortcut));
   const quick = process.env.PDF_SCAN_QUICK;
-  const cap = compact
-    ? "960"
-    : quick === "strong"
-      ? "1280"
-      : process.env.PDF_SCAN_CAP;
+  const verifyEstimate = process.env.PDF_SCAN_ESTIMATE === "1";
+  const cap = shortcut ? shortcut : quick ? "1280" : process.env.PDF_SCAN_CAP;
   const sizeLabel = page
     .locator("aside .sizePair strong")
-    .filter({ hasText: "Final size after compression" });
-  await sizeLabel.waitFor();
+    .filter({ hasText: "Compress this PDF to see its exact download size." });
+  await page.waitForSelector(".job.ready");
+  assert.equal(await page.locator(".mode").inputValue(), "quick");
+  let estimatedRange;
+  if (verifyEstimate) {
+    const estimate = page.locator("aside [data-estimate-low]");
+    await estimate.waitFor({ timeout: 35_000 });
+    estimatedRange = {
+      low: Number(await estimate.getAttribute("data-estimate-low")),
+      high: Number(await estimate.getAttribute("data-estimate-high")),
+    };
+    assert.ok(estimatedRange.low < estimatedRange.high);
+    const estimateBox = await estimate.boundingBox();
+    for (const name of [scanButtons[960], "Target file size"]) {
+      const suggestion = page.getByRole("button", { name, exact: true });
+      assert.ok((await suggestion.boundingBox()).y > estimateBox.y);
+    }
+    if (process.env.PDF_SCAN_PREVIEW)
+      await page
+        .locator("aside")
+        .screenshot({ path: process.env.PDF_SCAN_PREVIEW });
+    console.log("Estimated", await estimate.innerText(), estimatedRange);
+  }
   if (quick) {
     const modes = [
       "Readable PDF scans",
-      "Compact PDF scans · 960 px",
+      ...Object.values(scanButtons),
       "Maximum PDF savings",
     ];
     for (const mode of modes)
@@ -60,14 +85,16 @@ try {
     assert.ok(shortcut.y < beforeSlider.y);
     if (quick === "strong")
       await page.getByRole("button", { name: "Strong", exact: true }).click();
-  } else if (compact) {
+  } else if (shortcut) {
     const preset = page.getByRole("button", {
-      name: "Compact PDF scans · 960 px",
+      name: scanButtons[shortcut],
       exact: true,
     });
     if (mobile) await preset.tap();
     else await preset.press("Enter");
-    await page.getByRole("heading", { name: "PDF scans · 960 px" }).waitFor();
+    await page
+      .getByRole("heading", { name: "PDF scans · " + shortcut + " px" })
+      .waitFor();
     assert.equal(await page.locator("dialog[open]").count(), 0);
     await sizeLabel.waitFor();
     assert.ok(
@@ -94,14 +121,25 @@ try {
       process.env.PDF_SCAN_EXPECTED !== undefined,
       status,
     );
-    if (process.env.PDF_SCAN_EXPECTED)
-      assert.match(status, quick === "strong" ? /Q45/ : /Q55/);
+    if (process.env.PDF_SCAN_EXPECTED) assert.match(status, /Q45/);
   }
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.locator("aside .primary").click(),
   ]);
   const output = fs.readFileSync(await download.path());
+  if (estimatedRange) {
+    assert.ok(
+      output.length >= estimatedRange.low &&
+        output.length <= estimatedRange.high,
+      JSON.stringify({ ...estimatedRange, actual: output.length }),
+    );
+    assert.equal(await page.locator("aside [data-estimate-low]").count(), 0);
+    assert.equal(
+      await page.getByText("Actual download size", { exact: true }).count(),
+      1,
+    );
+  }
   const before = await PDFDocument.load(original);
   const after = await PDFDocument.load(output);
   assert.deepEqual(

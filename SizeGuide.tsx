@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { estimate, isImage, size, display, percent, type Job } from "./queue";
-import { defaults, type Options } from "./settings";
+import {
+  defaults,
+  quickPDFOptions,
+  quickQuality,
+  type Options,
+  type SizeRange,
+} from "./settings";
 
 // Keep cold locale setup out of the completion render.
 export const byteCount = new Intl.NumberFormat().format;
@@ -8,7 +14,8 @@ export const byteCount = new Intl.NumberFormat().format;
 function reason(j: Job, o: Options) {
   if (o.mode === "target")
     return "Requested target · actual size after compression";
-  if (j.kind === "pdf") return "Final size depends on embedded PDF content.";
+  if (j.kind === "pdf" && o.mode !== "quick")
+    return "Final size depends on embedded PDF content.";
   if (j.kind === "png" && o.pngExact)
     return "Lossless savings depend on the source.";
   if (
@@ -23,38 +30,49 @@ function reason(j: Job, o: Options) {
     return "Check image settings.";
   return "";
 }
-type Prediction = { key: string; bytes: number };
+type Prediction = { key: string; range: SizeRange | null };
+const rangeLabel = ({ low, high }: SizeRange) =>
+  size(low) === size(high) ? "≈ " + size(high) : size(low) + "–" + size(high);
 export function useSizes(
   jobs: Job[],
   shared: Options,
   paused = false,
-  q = 75,
+  q: number | null = null,
   limit = false,
 ) {
   const [results, set] = useState<Record<number, Prediction>>({});
   const rows = jobs.map((j) => {
     const base = j.custom ?? shared;
+    const quick = {
+      ...defaults,
+      imageQ: quickQuality(j.kind, q),
+      max: limit ? 1920 : 0,
+    };
     const o =
-      base.mode === "quick"
-        ? {
-            ...defaults,
-            imageQ: q,
-            max: limit ? 1920 : 0,
-          }
-        : base;
+      base.mode !== "quick"
+        ? base
+        : j.kind === "pdf"
+          ? quickPDFOptions(quick, q)
+          : quick;
     const note = reason(j, o);
     const key = JSON.stringify([
       j.id,
-      note || [o.imageQ, o.max, o.width, o.height, o.lock],
+      note || [o.imageQ, o.max, o.width, o.height, o.lock, o.pdfMax, o.pdfQ],
     ]);
-    const bytes = results[j.id]?.key === key ? results[j.id].bytes : undefined;
+    const range = results[j.id]?.key === key ? results[j.id].range : undefined;
     return {
       j,
       o,
       key,
-      bytes,
-      note: note || (bytes === 0 ? "Estimate unavailable." : ""),
-      pending: !note && bytes === undefined,
+      range,
+      note:
+        note ||
+        (range === null
+          ? j.kind === "pdf"
+            ? "Actual size after compression."
+            : "Estimate unavailable."
+          : ""),
+      pending: !note && range === undefined,
     };
   });
   // Keys change in the same render as the controls, before effect cleanup.
@@ -69,7 +87,7 @@ export function useSizes(
       const row = work.shift();
       if (!row || disposed) return;
       const { j, o, key } = row;
-      stop = estimate(j, o, (bytes) => {
+      stop = estimate(j, o, (range) => {
         if (disposed) return;
         set((old) => ({
           ...Object.fromEntries(
@@ -77,7 +95,7 @@ export function useSizes(
               .filter((r) => old[r.j.id]?.key === r.key)
               .map((r) => [r.j.id, old[r.j.id]]),
           ),
-          [j.id]: { bytes, key },
+          [j.id]: { range, key },
         }));
         queueMicrotask(next);
       });
@@ -95,45 +113,64 @@ type Rows = ReturnType<typeof useSizes>;
 export function estimateLine(row: Rows[number]) {
   if (row.o.mode === "target") return null;
   if (row.note) return row.note;
-  if (!row.bytes) return "Estimating…";
+  if (!row.range) return "Estimating…";
   return (
-    <span data-estimate={row.bytes}>
-      Est. ≈ {size(row.bytes)} · sample
-      {row.bytes >= row.j.file.size ? " · may stay unchanged" : ""}
+    <span data-estimate={row.range.high}>
+      Est. {rangeLabel(row.range)} · sample
+      {row.range.high >= row.j.file.size ? " · may stay unchanged" : ""}
     </span>
   );
 }
 export function SizeGuide({ rows }: { rows: Rows }) {
-  const known = rows.filter((r) => r.bytes);
+  const known = rows.filter((r) => r.range);
   const total = rows.reduce((n, r) => n + r.j.file.size, 0);
-  const output = known.reduce((n, r) => n + r.bytes!, 0);
+  const output = known.reduce(
+    (total, row) => ({
+      low: total.low + row.range!.low,
+      high: total.high + row.range!.high,
+    }),
+    { low: 0, high: 0 },
+  );
   const missing = rows.length - known.length;
   const pending = rows.some((r) => r.pending);
-  const larger = known.some((r) => r.bytes! >= r.j.file.size);
-  const detail = missing
-    ? pending
-      ? "Sampling images · final sizes appear after compression"
-      : rows.length === 1
-        ? rows[0].note || "Size depends on content."
-        : known.length
-          ? "Estimate covers " +
-            known.length +
-            " of " +
-            rows.length +
-            " files only"
-          : "Final sizes appear after compression"
-    : (larger
-        ? "May stay unchanged"
-        : "Est. saving " + display(percent(total, output))) +
-      " · " +
-      "sampled";
-  const label = output ? (missing ? "Est. subtotal" : "Estimated") : "";
-  const value = output
-    ? "≈ " + size(output)
+  const larger = known.some((r) => r.range!.high >= r.j.file.size);
+  const sampledScans = known.some((r) => r.j.kind === "pdf");
+  const pdfFallback =
+    !output.high && !pending && rows.every((row) => row.j.kind === "pdf");
+  const detail = pdfFallback
+    ? ""
+    : missing
+      ? pending
+        ? "Sampling files · actual sizes appear after compression"
+        : rows.length === 1
+          ? rows[0].note || "Size depends on content."
+          : known.length
+            ? "Estimate covers " +
+              known.length +
+              " of " +
+              rows.length +
+              " files only"
+            : "Final sizes appear after compression"
+      : sampledScans
+        ? "Based on sampled scans · actual size may vary"
+        : (larger
+            ? "May stay unchanged"
+            : "Est. saving " + display(percent(total, output.high))) +
+          " · " +
+          "sampled";
+  const label = output.high
+    ? missing
+      ? "Est. subtotal"
+      : "Estimated size"
+    : "";
+  const value = output.high
+    ? rangeLabel(output)
     : pending
       ? "Estimating…"
-      : rows.every((row) => row.j.kind === "pdf")
-        ? "Final size after compression"
+      : pdfFallback
+        ? rows.length === 1
+          ? "Compress this PDF to see its exact download size."
+          : "Compress these PDFs to see their exact download sizes."
         : "Size unknown";
   const [spoken, speak] = useState("");
   useEffect(() => {
@@ -151,11 +188,14 @@ export function SizeGuide({ rows }: { rows: Rows }) {
         <span>
           Original <b title={byteCount(total) + " bytes"}>{size(total)}</b>
         </span>
-        <strong>
+        <strong
+          data-estimate-low={output.high ? output.low : undefined}
+          data-estimate-high={output.high || undefined}
+        >
           {label} {value}
         </strong>
       </div>
-      <div className="sizeDetail">{detail}</div>
+      {detail && <div className="sizeDetail">{detail}</div>}
       <span className="spoken" role="status" aria-atomic="true">
         {spoken}
       </span>

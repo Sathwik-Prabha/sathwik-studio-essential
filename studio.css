@@ -375,6 +375,12 @@ output {
   padding-top: 17px;
   min-height: 48px;
 }
+.quick-profile {
+  margin: 9px 0 0;
+  color: var(--mute);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .option b {
   background: #8290a6;
 }
@@ -1229,6 +1235,9 @@ article h2 {
 .targetRange {
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
+}
+.modeWrap + .sizeGuide {
+  margin-top: 10px;
 }
 .sizePair,
 .targetRange > span {

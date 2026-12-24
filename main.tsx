@@ -6,7 +6,9 @@ import {
   description,
   maximumPDF,
   compactScanPDF,
+  quickQuality,
   readablePDF,
+  sharperScanPDF,
   target,
   type Options,
 } from "./settings";
@@ -243,7 +245,7 @@ function App() {
   }, [infoPage]);
   const [shared, share] = useState<Options>(defaults),
     [editor, edit] = useState<{ job?: Job; initial: Options } | null>(null);
-  const [q, quality] = useState(75),
+  const [q, quality] = useState<number | null>(null),
     [limit, resize] = useState(false),
     [drag, over] = useState(false),
     [message, alert] = useState(""),
@@ -290,6 +292,14 @@ function App() {
     limit,
   );
   const showSizes = ready.length > 0 && !checking && !running;
+  const quickFiles = ready.filter((j) => !j.custom);
+  const sliderQuality = quickQuality(
+    quickFiles.length &&
+      quickFiles.every(({ kind }) => quickQuality(kind, null) === 65)
+      ? "jpg"
+      : "",
+    q,
+  );
   useLayoutEffect(() => {
     const panel = dialog.current;
     if (!panel) return;
@@ -599,8 +609,8 @@ function App() {
                     <div>
                       <dt>
                         {unchanged.length
-                          ? "Selected for download"
-                          : "Downloads only"}
+                          ? "Actual selected size"
+                          : "Actual download size"}
                       </dt>
                       <dd>{size(outputBytes)}</dd>
                     </div>
@@ -726,12 +736,12 @@ function App() {
                   )}
                   {shared.mode === "quick" ? (
                     <>
+                      {showSizes && <SizeGuide rows={sizes} />}
                       {ready.some((j) => j.kind === "pdf" && !j.custom) && (
                         <div className="overview">
                           <p>
-                            Quick adjusts JPEG quality and resolution when it
-                            detects a scanned PDF. Choose a scan preset to
-                            control the size and detail.
+                            Want a smaller scan? Try Compact or set a target
+                            size.
                           </p>
                           <div className="scan-presets">
                             <button
@@ -741,7 +751,7 @@ function App() {
                                     ...defaults,
                                     ...readablePDF,
                                     mode: "advanced",
-                                    imageQ: q,
+                                    imageQ: q ?? defaults.imageQ,
                                     max: limit ? 1920 : 0,
                                   },
                                 })
@@ -749,19 +759,31 @@ function App() {
                             >
                               Readable PDF scans <ChevronRight aria-hidden />
                             </button>
-                            <button
-                              onClick={() =>
-                                share({
-                                  ...defaults,
-                                  ...compactScanPDF,
-                                  mode: "advanced",
-                                  imageQ: q,
-                                  max: limit ? 1920 : 0,
-                                })
-                              }
-                            >
-                              Compact PDF scans · 960 px
-                            </button>
+                            {[
+                              {
+                                label: "Compact PDF scans · 960 px",
+                                settings: compactScanPDF,
+                              },
+                              {
+                                label: "Sharper PDF scans · 1280 px",
+                                settings: sharperScanPDF,
+                              },
+                            ].map(({ label, settings }) => (
+                              <button
+                                key={label}
+                                onClick={() =>
+                                  share({
+                                    ...defaults,
+                                    ...settings,
+                                    mode: "advanced",
+                                    imageQ: q ?? defaults.imageQ,
+                                    max: limit ? 1920 : 0,
+                                  })
+                                }
+                              >
+                                {label}
+                              </button>
+                            ))}
                             <button
                               onClick={() =>
                                 edit({
@@ -769,7 +791,7 @@ function App() {
                                     ...defaults,
                                     ...maximumPDF,
                                     mode: "advanced",
-                                    imageQ: q,
+                                    imageQ: q ?? defaults.imageQ,
                                     max: limit ? 1920 : 0,
                                   },
                                 })
@@ -780,76 +802,97 @@ function App() {
                           </div>
                         </div>
                       )}
+                      {ready.some((j) => !j.custom) && (
+                        <div className="overview">
+                          <button
+                            onClick={() => share({ ...shared, mode: "target" })}
+                          >
+                            Target file size <ChevronRight aria-hidden />
+                          </button>
+                        </div>
+                      )}
                       <div className="presetLabel">Compression level</div>
                       <div
                         className="presets"
                         role="group"
                         aria-label="Compression level"
                       >
-                        {["Light", "Balanced", "Strong"].map((p, i) => {
-                          const selected = q === [90, 75, 45][i];
-                          return (
-                            <button
-                              key={p}
-                              aria-pressed={selected}
-                              onClick={() => quality([90, 75, 45][i])}
-                            >
-                              {selected && (
-                                <motion.i
-                                  transition={{
-                                    type: "spring",
-                                    stiffness: 400,
-                                    damping: 32,
-                                  }}
-                                  layoutId="active"
-                                />
-                              )}
-                              <span aria-hidden className="bars">
-                                {[0, 1, 2].map((n) => (
-                                  <span
-                                    key={n}
-                                    style={{ opacity: n <= i ? 1 : 0.28 }}
+                        {(["Light", "Balanced", "Strong"] as const).map(
+                          (p, i) => {
+                            const preset = [90, null, 45][i];
+                            const selected = q === preset;
+                            return (
+                              <button
+                                key={p}
+                                aria-pressed={selected}
+                                onClick={() => quality(preset)}
+                              >
+                                {selected && (
+                                  <motion.i
+                                    transition={{
+                                      type: "spring",
+                                      stiffness: 400,
+                                      damping: 32,
+                                    }}
+                                    layoutId="active"
                                   />
-                                ))}
-                              </span>
-                              {p}
-                            </button>
-                          );
-                        })}
+                                )}
+                                <span aria-hidden className="bars">
+                                  {[0, 1, 2].map((n) => (
+                                    <span
+                                      key={n}
+                                      style={{ opacity: n <= i ? 1 : 0.28 }}
+                                    />
+                                  ))}
+                                </span>
+                                {p}
+                              </button>
+                            );
+                          },
+                        )}
                       </div>
-                      {showSizes ? (
-                        <SizeGuide rows={sizes} />
-                      ) : (
+                      {!showSizes && (
                         <div className="line quality">
                           <label htmlFor="quality">Output quality</label>
-                          <span>{q}%</span>
+                          <span>{q === null ? "By file type" : q + "%"}</span>
                         </div>
                       )}
                       <input
                         id="quality"
                         aria-label="Output quality"
-                        aria-valuetext={q + "% quality"}
+                        aria-valuetext={
+                          q === null
+                            ? "Balanced, by file type"
+                            : q + "% quality"
+                        }
                         type="range"
                         min="20"
                         max="95"
                         step="1"
-                        value={q}
+                        value={sliderQuality}
                         onChange={(e) => quality(+e.target.value)}
                         style={{
                           backgroundImage:
                             "linear-gradient(to right,var(--blue) " +
-                            (q - 20) / 0.75 +
+                            (sliderQuality - 20) / 0.75 +
                             "%,var(--track) 0)",
                         }}
                       />
                       <div className="line ticks">
                         <span>Smaller size</span>
                         {showSizes ? (
-                          <b>Quality {q}%</b>
+                          <b>
+                            {q === null ? "By file type" : "Quality " + q + "%"}
+                          </b>
                         ) : (
                           <span>Higher quality</span>
                         )}
                       </div>
+                      {q === null && (
+                        <p className="quick-profile">
+                          JPEG/WebP 65% · PNG 75% · Detected PDF scans 1280 px
+                        </p>
+                      )}
                       <button
                         className="option"
                         role="switch"
@@ -1120,7 +1163,9 @@ function App() {
                       {description(
                         j.options ?? j.custom ?? shared,
                         j.kind,
-                        j.options ? (j.report?.actualQuality ?? j.q!) : q,
+                        j.options
+                          ? (j.report?.actualQuality ?? j.q!)
+                          : quickQuality(j.kind, q),
                         j.options ? !!j.capped : limit,
                       )}
                       {j.report?.after && (
@@ -1187,8 +1232,8 @@ function App() {
                                   ? {
                                       ...defaults,
                                       mode: "advanced",
-                                      imageQ: q,
-                                      pdfQ: q,
+                                      imageQ: quickQuality(j.kind, q),
+                                      pdfQ: q ?? defaults.pdfQ,
                                       max: limit ? 1920 : 0,
                                     }
                                   : shared),

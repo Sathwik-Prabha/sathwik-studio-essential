@@ -32,7 +32,17 @@ try {
     assert.equal(await mode.inputValue(), "quick");
     assert.equal(await sizes.count(), 0);
     assert.equal(await policy.count(), 0);
-    assert.equal(await page.locator(".scan-presets button").count(), 3);
+    assert.deepEqual(
+      (await page.locator(".scan-presets button").allTextContents()).map(
+        (text) => text.trim(),
+      ),
+      [
+        "Readable PDF scans",
+        "Compact PDF scans · 960 px",
+        "Sharper PDF scans · 1280 px",
+        "Maximum PDF savings",
+      ],
+    );
     assert.ok(
       await page.locator(".scan-presets").evaluate((group) => {
         const [first, ...rest] = [...group.children].map((el) =>
@@ -47,7 +57,10 @@ try {
         });
       }),
     );
-    await mode.selectOption("target");
+    await page
+      .getByRole("button", { name: "Target file size", exact: true })
+      .click();
+    assert.equal(await mode.inputValue(), "target");
     assert.deepEqual(await sizes.getByRole("button").allTextContents(), [
       "20 KB",
       "50 KB",
