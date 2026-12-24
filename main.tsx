@@ -1,6 +1,6 @@
 import { byteCount, SizeGuide, useSizes, estimateLine } from "./SizeGuide";
 import { Editor } from "./Editor";
-import { currentInfoPage, InfoLinks, SiteInfo } from "./SiteInfo";
+import { currentInfoPage, infoOrigin, InfoLinks, SiteInfo } from "./SiteInfo";
 import { defaults, description, target, type Options } from "./settings";
 import { configure } from "./queue";
 import { createRoot } from "react-dom/client";
@@ -206,14 +206,26 @@ function App() {
     window.addEventListener("hashchange", onNavigate);
     return () => window.removeEventListener("hashchange", onNavigate);
   }, []);
-  const infoWasOpen = useRef(false);
+  const lastInfo = useRef<ReturnType<typeof currentInfoPage>>(undefined);
+  const returnLink = useRef<ReturnType<typeof infoOrigin>>(undefined);
   useEffect(() => {
-    if (infoPage || infoWasOpen.current) {
-      const heading = document.getElementById(infoPage ? "info-title" : "compressor-title");
+    if (infoPage) {
+      returnLink.current = infoOrigin();
       window.scrollTo(0, 0);
-      heading?.focus({ preventScroll: true });
+      document.getElementById("info-title")?.focus({ preventScroll: true });
+    } else if (lastInfo.current) {
+      const link = returnLink.current
+        ? document.querySelector<HTMLAnchorElement>(`.site-footer a[href="#${returnLink.current}"]`)
+        : null;
+      if (link) {
+        link.focus({ preventScroll: true });
+        link.scrollIntoView({ block: "nearest" });
+      } else {
+        window.scrollTo(0, 0);
+        document.getElementById("compressor-title")?.focus({ preventScroll: true });
+      }
     }
-    infoWasOpen.current = !!infoPage;
+    lastInfo.current = infoPage;
   }, [infoPage]);
   const [shared, share] = useState<Options>(defaults),
     [editor, edit] = useState<{ job?: Job; initial: Options } | null>(null);
@@ -476,9 +488,7 @@ function App() {
             disabled={fixed || jobs.length >= 10}
           >
             <Play />
-            <span>
-              Try sample<span className="wide"> files</span>
-            </span>
+            <span>Try sample files</span>
           </button>
         </div>
         <input

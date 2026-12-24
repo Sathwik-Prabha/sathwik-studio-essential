@@ -125,6 +125,10 @@ h2 {
   margin: 0;
   gap: 9px;
   font-size: 14px;
+  font-weight: 650;
+  color: var(--blue);
+  background: var(--tint);
+  border-color: var(--blue);
 }
 .sample svg {
   fill: none;
@@ -716,7 +720,7 @@ article h2 {
     margin: 0;
     padding: 0 10px;
     gap: 6px;
-    font-size: 12px;
+    font-size: 13px;
     white-space: nowrap;
   }
   .workspace {

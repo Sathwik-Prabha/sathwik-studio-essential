@@ -1,3 +1,5 @@
+import type { MouseEvent } from "react";
+
 const pages = [
   ["privacy", "Privacy"],
   ["terms", "Terms of Use"],
@@ -12,6 +14,56 @@ export function currentInfoPage() {
   return pages.find(([id]) => location.hash === "#" + id)?.[0];
 }
 
+export function infoOrigin(): InfoPage | undefined {
+  return history.state?.infoOrigin;
+}
+
+function handleLink(event: MouseEvent<HTMLAnchorElement>) {
+  if (
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return false;
+  event.preventDefault();
+  return true;
+}
+
+function openInfo(
+  event: MouseEvent<HTMLAnchorElement>,
+  id: InfoPage,
+  active?: InfoPage,
+) {
+  if (!handleLink(event) || active === id) return;
+  const state = history.state ?? {};
+  if (!active) {
+    history.pushState({ ...state, infoOrigin: id, infoDepth: 1 }, "", "#" + id);
+  } else if (state.infoDepth) {
+    history.pushState(
+      { ...state, infoDepth: state.infoDepth + 1 },
+      "",
+      "#" + id,
+    );
+  } else {
+    // A direct info link has no earlier compressor entry to return to.
+    history.replaceState(state, "", "#" + id);
+  }
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
+function closeInfo(event: MouseEvent<HTMLAnchorElement>) {
+  if (!handleLink(event)) return;
+  const depth = history.state?.infoDepth;
+  if (depth) {
+    history.go(-depth);
+  } else {
+    history.replaceState(history.state, "", "#compressor");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+}
+
 export function InfoLinks({ active }: { active?: InfoPage }) {
   return (
     <nav className="info-links" aria-label="Site information">
@@ -20,6 +72,7 @@ export function InfoLinks({ active }: { active?: InfoPage }) {
           key={id}
           href={"#" + id}
           aria-current={active === id ? "page" : undefined}
+          onClick={(event) => openInfo(event, id, active)}
         >
           {label}
         </a>
@@ -31,7 +84,7 @@ export function InfoLinks({ active }: { active?: InfoPage }) {
 export function SiteInfo({ page }: { page: InfoPage }) {
   return (
     <main className="wrap info-page">
-      <a className="info-back" href="#compressor">
+      <a className="info-back" href="#compressor" onClick={closeInfo}>
         ← Back to the compressor
       </a>
       <section aria-labelledby="info-title">
