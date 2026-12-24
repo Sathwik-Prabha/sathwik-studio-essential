@@ -48,7 +48,11 @@ try {
   const individual = [];
   for (const link of await p.locator(".save").all())
     individual.push(await save(link));
-  const zip = unzipSync(await save(p.locator(".primary")));
+  const buttons = await p.locator(".file-download").all();
+  assert.equal(buttons.length, 4);
+  for (const [i, button] of buttons.entries())
+    assert.deepEqual(await save(button), individual[i]);
+  const zip = unzipSync(await save(p.locator(".zip-option")));
   assert.equal(Object.keys(zip).length, 4);
   const outputs = {};
   for (const [name, bytes] of Object.entries(zip)) {

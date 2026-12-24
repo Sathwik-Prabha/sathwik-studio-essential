@@ -44,7 +44,7 @@ try {
   await shot("files");
   const [zip] = await Promise.all([
     page.waitForEvent("download"),
-    page.click(".primary"),
+    page.click(".zip-option"),
   ]);
   assert.equal(zip.suggestedFilename(), "Sathwik-compressed.zip");
   assert.equal(await canvas.getAttribute("data-output"), "zip");

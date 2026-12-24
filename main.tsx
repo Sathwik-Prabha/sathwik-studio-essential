@@ -288,9 +288,7 @@ function App() {
       ? "Cancel compression"
       : "Finishing…"
     : allDone
-      ? outputs.length === 1
-        ? "Download file"
-        : "Download ZIP"
+      ? "Download file"
       : checking
         ? "Checking files…"
         : loading
@@ -308,8 +306,8 @@ function App() {
   const outputBytes = outputs.reduce((sum, file) => sum + file.size, 0);
   function action() {
     if (running) cancel();
-    else if (allDone)
-      outputs.length === 1 ? download(outputs[0], outputs[0].name) : batch();
+    else if (allDone && outputs.length === 1)
+      download(outputs[0], outputs[0].name);
     else if (ready.length) {
       start(q, limit, shared);
       document.querySelector(".workspace")?.scrollIntoView({
@@ -484,20 +482,6 @@ function App() {
                     ? "Retry a file to change its settings."
                     : "Remove unsupported files and choose a valid input."}
                 </p>
-                {outputs.length > 1 && (
-                  <a
-                    className="single-link"
-                    href="#queue"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      document
-                        .querySelector<HTMLButtonElement>(".queue .save")
-                        ?.focus();
-                    }}
-                  >
-                    Find individual downloads ↓
-                  </a>
-                )}
               </div>
             ) : (
               <>
@@ -648,25 +632,71 @@ function App() {
                 </fieldset>
               </>
             )}
-            <button
-              className={"primary" + (running ? " stop" : "")}
-              disabled={
-                loading ||
-                (zipping && !running) ||
-                checking ||
-                !!(running && !jobs.some((j) => busy(j) && !j.out))
-              }
-              onClick={action}
-            >
-              {running ? <X /> : allDone ? <ArrowDownToLine /> : <Minimize2 />}
-              {zipping && !running
-                ? zipState === "queued"
-                  ? "ZIP queued"
-                  : "Preparing ZIP…"
-                : !jobs.length && !loading
-                  ? "Select files to compress"
-                  : label}
-            </button>
+            {allDone && outputs.length > 1 ? (
+              <div className="downloads">
+                <h3>Download files</h3>
+                <div
+                  className="file-options"
+                  role="group"
+                  aria-label="Individual downloads"
+                >
+                  {finished.map((job, i) => {
+                    const file = job.out!;
+                    return (
+                      <button
+                        key={job.id}
+                        className="file-download"
+                        title={file.name}
+                        onClick={() => download(file, file.name)}
+                      >
+                        <ArrowDownToLine aria-hidden />
+                        <span className="spoken">Download file {i + 1} </span>
+                        <bdi dir="auto">{job.file.name}</bdi>
+                        <span>{size(file.size)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  className="zip-option"
+                  disabled={zipping}
+                  onClick={batch}
+                >
+                  <FileArchive aria-hidden />
+                  {zipping
+                    ? zipState === "queued"
+                      ? "ZIP queued"
+                      : "Preparing ZIP…"
+                    : "Download all as ZIP"}
+                </button>
+              </div>
+            ) : (
+              <button
+                className={"primary" + (running ? " stop" : "")}
+                disabled={
+                  loading ||
+                  (zipping && !running) ||
+                  checking ||
+                  !!(running && !jobs.some((j) => busy(j) && !j.out))
+                }
+                onClick={action}
+              >
+                {running ? (
+                  <X />
+                ) : allDone ? (
+                  <ArrowDownToLine />
+                ) : (
+                  <Minimize2 />
+                )}
+                {zipping && !running
+                  ? zipState === "queued"
+                    ? "ZIP queued"
+                    : "Preparing ZIP…"
+                  : !jobs.length && !loading
+                    ? "Select files to compress"
+                    : label}
+              </button>
+            )}
           </aside>
         </div>
         {jobs.length > 0 ? (

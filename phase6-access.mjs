@@ -70,7 +70,7 @@ try {
   );
   const [d] = await Promise.all([
     p.waitForEvent("download"),
-    p.locator("aside .primary").press("Enter"),
+    p.locator(".zip-option").press("Enter"),
   ]);
   const keys = Object.keys(unzipSync(fs.readFileSync(await d.path())));
   console.log("zip", keys);

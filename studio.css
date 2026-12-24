@@ -1096,7 +1096,9 @@ article h2 {
   color: var(--text);
   font-weight: 550;
 }
-.sizeGuide .spoken, .saved .spoken {
+.sizeGuide .spoken,
+.saved .spoken,
+.file-download .spoken {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
@@ -1231,17 +1233,82 @@ article h2 {
     top: -4%;
   }
 }
-.single-link {
-  color: var(--blue);
+.results:has(.downloads) .receipt {
+  margin-bottom: 12px;
+}
+.results:has(.downloads) .receipt dl {
+  margin: 10px 0 0;
+  padding: 6px 0;
+}
+.results:has(.downloads) .receipt dl div {
+  padding: 6px 0;
+}
+.downloads {
+  min-width: 0;
+  width: 100%;
+}
+.downloads h3 {
   font-size: 14px;
-  text-underline-offset: 4px;
-  font-weight: 600;
-  align-self: flex-start;
+  margin: 0 0 6px;
+}
+.file-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-height: 165px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.file-download,
+.zip-option {
   display: flex;
   align-items: center;
-  min-height: 44px;
-  margin-top: 5px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 46px;
+  border-radius: 11px;
+  width: 100%;
+  padding: 9px 12px;
 }
+.file-download {
+  background: var(--tint);
+  color: var(--blue);
+  justify-content: flex-start;
+}
+.file-download bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+.file-download span {
+  font-size: 12px;
+  margin-left: auto;
+  color: var(--text);
+  white-space: nowrap;
+}
+.file-download svg,
+.zip-option svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.zip-option {
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  justify-content: center;
+}
+.file-download:hover,
+.zip-option:hover:enabled {
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.file-download:focus-visible {
+  outline-offset: -3px;
+}
+
 .queue .save {
   scroll-margin-block: 100px;
 }

@@ -61,16 +61,16 @@ try {
   issues.push(...(await check("settings")));
   await p.keyboard.press("Escape");
   await p.tap("aside .primary");
-  await p.waitForSelector(".single-link");
-  await p.focus(".single-link");
-  await p.keyboard.press("Enter");
-  assert.equal(
-    await p
-      .locator(".save")
-      .first()
-      .evaluate((e) => e === document.activeElement),
-    true,
-  );
+  await p.waitForSelector(".file-download");
+  assert.equal(await p.locator(".file-download").count(), 2);
+  const first = p.locator(".file-download").first();
+  await first.focus();
+  const [single] = await Promise.all([
+    p.waitForEvent("download"),
+    p.keyboard.press("Enter"),
+  ]);
+  assert.match(single.suggestedFilename(), /\.jpg$/i);
+  assert.equal(await p.locator(".zip-status").count(), 0);
   issues.push(...(await check("dark-result")));
   await p.click(".clear");
   const input = p.locator("[type=file]");
