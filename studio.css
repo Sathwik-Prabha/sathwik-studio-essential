@@ -547,9 +547,17 @@ footer svg {
   min-height: 44px;
   font-size: 13px;
 }
+:root {
+  scrollbar-gutter: stable;
+}
+:root:has(.app > dialog[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 dialog {
   width: min(94vw, 590px);
   max-height: 92dvh;
+  overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 25px 90px;
 }

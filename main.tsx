@@ -266,6 +266,7 @@ function App() {
   );
   const input = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
+  const dialogScroll = useRef<number>(0);
   const jobs = useJobs(),
     downloadsWaiting = usePendingDownloads(),
     ready = jobs.filter((j) => j.state === "ready"),
@@ -288,9 +289,18 @@ function App() {
     limit,
   );
   const showSizes = ready.length > 0 && !checking && !running;
-  useEffect(() => {
-    if (modal !== null || editor) dialog.current?.showModal();
-    else dialog.current?.close();
+  useLayoutEffect(() => {
+    const panel = dialog.current;
+    if (!panel) return;
+    if (modal !== null || editor) {
+      if (!panel.open) {
+        dialogScroll.current = window.scrollY;
+        panel.showModal();
+      }
+    } else if (panel.open) {
+      panel.close();
+      window.scrollTo({ top: dialogScroll.current, behavior: "instant" });
+    }
   }, [modal, editor]);
   function closeDialog() {
     edit(null);
@@ -1226,7 +1236,10 @@ function App() {
       {infoPage && <SiteInfo page={infoPage} />}
       <dialog
         ref={dialog}
-        onCancel={() => closeDialog()}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeDialog();
+        }}
         aria-label={
           editor
             ? editor.job
