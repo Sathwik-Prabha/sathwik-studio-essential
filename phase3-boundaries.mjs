@@ -14,8 +14,9 @@ try {
   await p.selectOption(".mode", "target");
   await p.getByRole("button", { name: "Edit shared settings" }).click();
   await p.waitForSelector(".editor");
+  const editor = p.getByRole("dialog", { name: "Shared settings" });
   for (const n of [20, 50, 100, 200, 500, 1000]) {
-    await p
+    await editor
       .getByRole("button", {
         name: n === 1000 ? "1 MB" : n + " KB",
         exact: true,

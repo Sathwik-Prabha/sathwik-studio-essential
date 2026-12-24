@@ -74,6 +74,7 @@ import "./style.css";
 import "./controls.css";
 import "./studio.css";
 const hasEmbeddedSamples = asset("Alpine.jpg").startsWith("data:");
+const commonTargets = [20, 50, 100, 200, 500, 1000];
 const info = [
   {
     name: "Images",
@@ -490,11 +491,18 @@ function App() {
           <span className="divider" />
           <button
             className="theme"
+            type="button"
+            role="switch"
+            aria-checked={dark}
+            aria-label="Dark mode"
             title={dark ? "Light mode" : "Dark mode"}
-            onClick={() => theme(!dark)}
-            aria-label={dark ? "Light mode" : "Dark mode"}
+            onClick={() => theme((current) => !current)}
           >
-            {dark ? <Sun /> : <Moon />}
+            <span className="theme-track" aria-hidden="true">
+              <span className="theme-thumb" />
+              <Sun size={16} />
+              <Moon size={16} />
+            </span>
           </button>
         </div>
       </header>
@@ -656,6 +664,66 @@ function App() {
                     </select>
                     <ChevronRight />
                   </div>
+                  {shared.mode === "target" && (
+                    <div className="target-controls">
+                      <div className="target-label">
+                        <span id="target-size-label">Target per file</span>
+                        {!commonTargets.includes(shared.bytes / 1000) && (
+                          <span>{byteCount(shared.bytes)} B</span>
+                        )}
+                      </div>
+                      <div
+                        className="target-sizes"
+                        role="group"
+                        aria-labelledby="target-size-label"
+                      >
+                        {commonTargets.map((kb) => (
+                          <button
+                            key={kb}
+                            aria-pressed={shared.bytes === kb * 1000}
+                            onClick={() =>
+                              share({
+                                ...shared,
+                                bytes: kb * 1000,
+                              })
+                            }
+                          >
+                            {kb === 1000 ? "1 MB" : kb + " KB"}
+                          </button>
+                        ))}
+                      </div>
+                      <div
+                        className="target-policy"
+                        role="group"
+                        aria-label="Target policy"
+                        aria-describedby="target-policy-note"
+                      >
+                        {(["Strict maximum", "Approximate"] as const).map(
+                          (policy) => (
+                            <button
+                              key={policy}
+                              aria-pressed={
+                                shared.strict === (policy === "Strict maximum")
+                              }
+                              onClick={() =>
+                                share({
+                                  ...shared,
+                                  strict: policy === "Strict maximum",
+                                })
+                              }
+                            >
+                              {policy}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                      <p id="target-policy-note">
+                        {shared.strict
+                          ? "Files above the target are withheld."
+                          : "A smaller file can still be downloaded if it exceeds the target."}
+                      </p>
+                    </div>
+                  )}
                   {shared.mode === "quick" ? (
                     <>
                       {ready.some((j) => j.kind === "pdf" && !j.custom) && (
@@ -665,49 +733,51 @@ function App() {
                             detects a scanned PDF. Choose a scan preset to
                             control the size and detail.
                           </p>
-                          <button
-                            onClick={() =>
-                              edit({
-                                initial: {
+                          <div className="scan-presets">
+                            <button
+                              onClick={() =>
+                                edit({
+                                  initial: {
+                                    ...defaults,
+                                    ...readablePDF,
+                                    mode: "advanced",
+                                    imageQ: q,
+                                    max: limit ? 1920 : 0,
+                                  },
+                                })
+                              }
+                            >
+                              Readable PDF scans <ChevronRight aria-hidden />
+                            </button>
+                            <button
+                              onClick={() =>
+                                share({
                                   ...defaults,
-                                  ...readablePDF,
+                                  ...compactScanPDF,
                                   mode: "advanced",
                                   imageQ: q,
                                   max: limit ? 1920 : 0,
-                                },
-                              })
-                            }
-                          >
-                            Readable PDF scans <ChevronRight aria-hidden />
-                          </button>
-                          <button
-                            onClick={() =>
-                              share({
-                                ...defaults,
-                                ...compactScanPDF,
-                                mode: "advanced",
-                                imageQ: q,
-                                max: limit ? 1920 : 0,
-                              })
-                            }
-                          >
-                            Compact PDF scans · 960 px
-                          </button>
-                          <button
-                            onClick={() =>
-                              edit({
-                                initial: {
-                                  ...defaults,
-                                  ...maximumPDF,
-                                  mode: "advanced",
-                                  imageQ: q,
-                                  max: limit ? 1920 : 0,
-                                },
-                              })
-                            }
-                          >
-                            Maximum PDF savings <ChevronRight aria-hidden />
-                          </button>
+                                })
+                              }
+                            >
+                              Compact PDF scans · 960 px
+                            </button>
+                            <button
+                              onClick={() =>
+                                edit({
+                                  initial: {
+                                    ...defaults,
+                                    ...maximumPDF,
+                                    mode: "advanced",
+                                    imageQ: q,
+                                    max: limit ? 1920 : 0,
+                                  },
+                                })
+                              }
+                            >
+                              Maximum PDF savings <ChevronRight aria-hidden />
+                            </button>
+                          </div>
                         </div>
                       )}
                       <div className="presetLabel">Compression level</div>
@@ -796,58 +866,7 @@ function App() {
                       </button>
                     </>
                   ) : shared.mode === "target" ? (
-                    <div className="overview target-controls">
-                      <label>
-                        Target per file
-                        <select
-                          aria-label="Target per file"
-                          value={shared.bytes}
-                          onChange={(event) => {
-                            if (event.target.value === "custom")
-                              edit({ initial: shared });
-                            else
-                              share({
-                                ...shared,
-                                bytes: Number(event.target.value),
-                              });
-                          }}
-                        >
-                          {![
-                            20000, 50000, 100000, 200000, 500000, 1000000,
-                          ].includes(shared.bytes) && (
-                            <option value={shared.bytes}>
-                              {byteCount(shared.bytes)} B
-                            </option>
-                          )}
-                          {[20, 50, 100, 200, 500, 1000].map((kb) => (
-                            <option key={kb} value={kb * 1000}>
-                              {kb === 1000 ? "1 MB" : kb + " KB"}
-                            </option>
-                          ))}
-                          <option value="custom">Custom size…</option>
-                        </select>
-                      </label>
-                      <label>
-                        Target policy
-                        <select
-                          aria-label="Target policy"
-                          value={shared.strict ? "strict" : "approx"}
-                          onChange={(event) =>
-                            share({
-                              ...shared,
-                              strict: event.target.value === "strict",
-                            })
-                          }
-                        >
-                          <option value="strict">Strict maximum</option>
-                          <option value="approx">Approximate</option>
-                        </select>
-                      </label>
-                      <p>
-                        {shared.strict
-                          ? "Files above the target are withheld."
-                          : "A smaller file can still be downloaded if it exceeds the target."}
-                      </p>
+                    <div className="overview">
                       <button onClick={() => edit({ initial: shared })}>
                         Edit shared settings <ChevronRight aria-hidden />
                       </button>

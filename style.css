@@ -152,14 +152,12 @@ header .wrap {
   background: var(--border);
   margin: 0 19px 0 24px;
 }
-.theme,
 .controls button,
 .close {
   height: 35px;
   width: 35px;
   border-radius: 10px;
 }
-.theme:hover,
 .controls button:hover,
 .close:hover {
   background: var(--tint);

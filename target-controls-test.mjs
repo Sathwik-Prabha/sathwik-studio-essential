@@ -18,14 +18,55 @@ try {
     await page.goto(
       offline ? pathToFileURL("Sathwik-Compressor.html").href : url,
     );
+    const mode = page.getByRole("combobox", { name: "Compression mode" });
+    const sizes = page.getByRole("group", { name: "Target per file" });
+    const size = sizes.getByRole("button", { name: "20 KB", exact: true });
+    const policy = page.getByRole("group", { name: "Target policy" });
+    const strict = policy.getByRole("button", { name: "Strict maximum" });
+    const approximate = policy.getByRole("button", { name: "Approximate" });
+    assert.equal(await mode.inputValue(), "quick");
+    assert.equal(await sizes.count(), 0);
+    assert.equal(await policy.count(), 0);
     await page.locator('input[type="file"]').setInputFiles(files[1]);
     await page.waitForSelector(".job.ready");
-    const mode = page.getByRole("combobox", { name: "Compression mode" });
+    assert.equal(await mode.inputValue(), "quick");
+    assert.equal(await sizes.count(), 0);
+    assert.equal(await policy.count(), 0);
+    assert.equal(await page.locator(".scan-presets button").count(), 3);
+    assert.ok(
+      await page.locator(".scan-presets").evaluate((group) => {
+        const [first, ...rest] = [...group.children].map((el) =>
+          el.getBoundingClientRect(),
+        );
+        return rest.every((button, i) => {
+          const previous =
+            i === 0 ? first : group.children[i].getBoundingClientRect();
+          return (
+            button.top > previous.top || button.left - previous.right >= 10
+          );
+        });
+      }),
+    );
     await mode.selectOption("target");
-    const size = page.getByLabel("Target per file", { exact: true });
-    const policy = page.getByLabel("Target policy", { exact: true });
-    await size.selectOption("20000");
-    assert.equal(await policy.inputValue(), "strict");
+    assert.deepEqual(await sizes.getByRole("button").allTextContents(), [
+      "20 KB",
+      "50 KB",
+      "100 KB",
+      "200 KB",
+      "500 KB",
+      "1 MB",
+    ]);
+    assert.equal(await size.getAttribute("aria-pressed"), "false");
+    await approximate.press("Enter");
+    await size.press("Enter");
+    assert.equal(await mode.inputValue(), "target");
+    assert.equal(await size.getAttribute("aria-pressed"), "true");
+    assert.equal(await approximate.getAttribute("aria-pressed"), "true");
+    assert.ok(
+      await size.evaluate((button) => button === document.activeElement),
+    );
+    await strict.press("Enter");
+    assert.equal(await strict.getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator("dialog[open]").count(), 0);
     assert.ok(
       await page.evaluate(
@@ -39,13 +80,15 @@ try {
     assert.match(await page.locator(".job").innerText(), /Target missed/);
     assert.equal(await page.locator(".job.done").count(), 0);
     await page.getByRole("button", { name: /^Retry/ }).click();
-    await size.selectOption("custom");
+    await page
+      .getByRole("button", { name: "Edit shared settings" })
+      .press("Enter");
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
     assert.equal(await dialog.locator('[name="bytes"]').inputValue(), "20");
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
-    await policy.selectOption("approx");
+    await approximate.press("Enter");
     await page
       .getByRole("button", { name: "Compress files", exact: true })
       .click();
@@ -60,7 +103,7 @@ try {
     console.log(
       "PASS",
       mobile ? "mobile" : "desktop",
-      "inline target, strict, approximate, custom and download",
+      "clean Quick defaults, keyboard focus, scan preset spacing, strict, approximate, custom and download",
       bytes,
     );
     await page.close();

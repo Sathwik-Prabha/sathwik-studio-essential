@@ -91,7 +91,6 @@ header .wrap {
   min-height: 44px;
   color: var(--mute);
 }
-.theme,
 .controls button,
 .close {
   height: var(--touch);
@@ -99,6 +98,54 @@ header .wrap {
 }
 .divider {
   margin: 0 10px 0 19px;
+}
+.theme {
+  flex: none;
+  min-height: var(--touch);
+  border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+}
+.theme-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 36px);
+  place-items: center;
+  height: 34px;
+  padding-inline: 3px;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: var(--control);
+  color: var(--mute);
+}
+.theme-thumb {
+  position: absolute;
+  inset: 2px auto 2px 3px;
+  width: 36px;
+  border-radius: inherit;
+  background: var(--tint);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme[aria-checked="true"] .theme-thumb {
+  transform: translateX(36px);
+}
+.theme-track svg {
+  position: relative;
+}
+.theme[aria-checked="false"] svg:first-of-type,
+.theme[aria-checked="true"] svg:last-of-type {
+  color: var(--blue);
+}
+.theme:hover .theme-track {
+  border-color: var(--blue);
+}
+.theme:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-thumb {
+    transition: none;
+  }
 }
 .heading {
   margin: clamp(24px, 4.2vh, 44px) 0 25px;
@@ -338,20 +385,58 @@ output {
   font-size: 22px;
   letter-spacing: -0.035em;
 }
-.target-controls label {
+.target-controls {
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+  text-align: start;
+}
+.target-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+.target-sizes,
+.target-policy {
   display: grid;
   gap: 6px;
-  margin-block-start: 12px;
-  font-weight: 550;
 }
-.target-controls select {
-  width: 100%;
+.target-sizes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.target-policy {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.target-controls button {
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 6px 4px;
+  font-size: 13px;
   color: var(--text);
   background: var(--control);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 10px;
+}
+.target-controls button[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--tint);
+  border-color: var(--blue);
+}
+.target-controls p {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.scan-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+}
+.scan-presets button {
+  justify-content: flex-start;
+  text-align: start;
 }
 .overview p {
   margin: 11px 0;
@@ -449,7 +534,7 @@ footer svg {
 .info-page a {
   color: inherit;
   text-decoration: underline;
-  text-underline-offset: .2em;
+  text-underline-offset: 0.2em;
 }
 .info-links a[aria-current] {
   font-weight: 700;
