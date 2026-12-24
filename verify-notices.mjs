@@ -16,6 +16,11 @@ assert(
 const entry = read("dist/index.html").match(/src="(?:\.)?\/([^"]+\.js)"/)[1];
 const js = read("dist/" + entry);
 const copies = [text, read("dist/notices/THIRD-PARTY.txt"), js, script];
+const license = read("LICENSE").trimEnd();
+assert(license.startsWith("ISC License\n\nCopyright (c) 2026 Sathwik Studio\n"));
+assert.equal(read("dist/LICENSE").trimEnd(), license);
+assert(js.includes(license) && script.includes(license), "Missing ISC notice");
+console.log("PASS Essential ISC in hosted files and standalone HTML");
 assert.equal(copies[1], text);
 assert.equal(
   read("dist/notices/inventory.json"),

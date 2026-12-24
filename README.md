@@ -56,4 +56,8 @@ The suites run sequentially. They cover offline downloads, ZIP contents, duplica
 
 Compression runs locally. A hosted visit loads application assets, and trying the examples loads the samples. A host can log those requests. No account or analytics is required. Downloads, browser caches, extensions and file metadata remain under your control. Use trusted files.
 
-Package metadata declares ISC. Third-party code and fonts keep their own terms. See [notices](notices/THIRD-PARTY.txt) and [inventory](notices/inventory.json). See [contribution notes](CONTRIBUTING.md) before submitting changes.
+## License and contributions
+
+Copyright © 2026 Sathwik Studio. The original Essential software is available under the [ISC license](LICENSE). Keep the copyright and permission notices in all copies.
+
+Third-party code, icons and fonts retain their own terms, including the [GSAP Standard License](https://gsap.com/standard-license/). See the [notices](notices/THIRD-PARTY.txt), [dependency inventory](notices/inventory.json) and [asset sources](docs/assets.md). Please read the [contribution notes](CONTRIBUTING.md) before submitting changes.

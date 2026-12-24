@@ -12,6 +12,11 @@
     "offline": "node offline.mjs"
   },
   "license": "ISC",
+  "author": "Sathwik Studio",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sathwik-Prabha/sathwik-studio-essential.git"
+  },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

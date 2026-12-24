@@ -70,7 +70,8 @@ fs.writeFileSync(
 );
 
 // Emit the original GSAP banners as separate comments. Retain the rest verbatim.
-assert(!/<\/script/i.test(text));
+const license = read("LICENSE").trimEnd();
+assert(!/<\/script/i.test(text + license) && !license.includes("*/"));
 export const attribution =
   text
     .split(/(\/\*![\s\S]*?\*\/)/g)
@@ -82,4 +83,4 @@ export const attribution =
       );
       return "/*!\n" + part + "\n*/";
     })
-    .join("\n") + "\n";
+    .join("\n") + "\n/*!\n" + license + "\n*/\n";

@@ -17,3 +17,4 @@ assert(
   "Use npm run build to include the attribution",
 );
 fs.cpSync("notices", "dist/notices", { recursive: true });
+fs.copyFileSync("LICENSE", "dist/LICENSE");
