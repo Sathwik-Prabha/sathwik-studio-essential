@@ -614,36 +614,74 @@ async function unwrapJPEG(input: Uint8Array, budget: { remaining: number }) {
   }
 }
 // Allow trailing NUL padding without accepting a thumbnail EOI inside EXIF.
-async function checkJPEGEnd(file: Blob) {
-  let end = file.size;
-  while (end > 0) {
-    const start = Math.max(0, end - 1024 * 1024);
-    const chunk = new Uint8Array(await file.slice(start, end).arrayBuffer());
-    let i = chunk.length - 1;
-    while (
-      i >= 0 &&
-      (chunk[i] === 0 ||
-        chunk[i] === 10 ||
-        chunk[i] === 13 ||
-        chunk[i] === 32 ||
-        chunk[i] === 9)
-    )
-      i--;
-    if (i >= 0) {
-      const prev =
-        i > 0
-          ? chunk[i - 1]
-          : start
-            ? new Uint8Array(
-                await file.slice(start - 1, start).arrayBuffer(),
-              )[0]
-            : 0;
-      if (chunk[i] === 217 && prev === 255) return;
-      break;
-    }
-    end = start;
+// Camera JPEGs can carry auxiliary data after the primary image. Find the
+// structural end marker, skipping metadata segments and escaped scan bytes.
+async function primaryJPEG(file: Blob) {
+  const invalid = () =>
+    fail("Incomplete JPEG image. Export a fresh photograph.");
+  let offset = 0;
+  let start = 0;
+  let bytes = new Uint8Array(0);
+  async function refill() {
+    if (offset >= file.size) invalid();
+    start = offset;
+    bytes = new Uint8Array(
+      await file.slice(start, start + 64 * 1024).arrayBuffer(),
+    );
   }
-  fail("Incomplete JPEG or extra data. Export a fresh photograph.");
+  async function readByte() {
+    if (offset >= start + bytes.length) await refill();
+    return bytes[offset++ - start];
+  }
+  async function readMarkerCode() {
+    let marker = await readByte();
+    while (marker === 0xff) marker = await readByte();
+    return marker;
+  }
+  async function endScan() {
+    let hasData = false;
+    for (;;) {
+      if (offset >= start + bytes.length) await refill();
+      const from = offset - start;
+      const index = bytes.indexOf(0xff, from);
+      if (index < 0) {
+        hasData = true;
+        offset = start + bytes.length;
+        continue;
+      }
+      hasData ||= index > from;
+      offset = start + index + 1;
+      const marker = await readMarkerCode();
+      if (marker === 0) hasData = true;
+      else if (marker < 0xd0 || marker > 0xd7) {
+        if (!hasData) invalid();
+        return marker;
+      }
+    }
+  }
+  if ((await readByte()) !== 0xff || (await readByte()) !== 0xd8) invalid();
+  let scanned = false;
+  let marker = 0;
+  for (;;) {
+    if (!marker) {
+      if ((await readByte()) !== 0xff) invalid();
+      marker = await readMarkerCode();
+    }
+    if (marker === 0xd9) {
+      if (!scanned) invalid();
+      return offset === file.size ? file : file.slice(0, offset, "image/jpeg");
+    }
+    if (marker < 0xc0 || marker === 0xd8 || (marker >= 0xd0 && marker <= 0xd7))
+      invalid();
+    const length = ((await readByte()) << 8) | (await readByte());
+    if (length < 2 || offset + length - 2 > file.size) invalid();
+    offset += length - 2;
+    if (marker === 0xda) {
+      if (length < 6) invalid();
+      marker = await endScan();
+      scanned = true;
+    } else marker = 0;
+  }
 }
 async function optimize(
   file: File,
@@ -658,7 +696,7 @@ async function optimize(
     pdf = kind === "pdf",
     exact = kind === "png" && o.pngExact;
   if (kind === "png" && !exact) await checkedPNG(file);
-  if (kind === "jpg") await checkJPEGEnd(file);
+  const input = kind === "jpg" ? await primaryJPEG(file) : file;
   const ceiling = goal ? 95 : q;
   let best: Blob | undefined;
   {
@@ -679,7 +717,7 @@ async function optimize(
       const candidate = pdf
         ? await documentFile(file, quality, o, info, fontAsset)
         : await picture(
-            file,
+            input,
             quality,
             kind,
             limit,
@@ -696,7 +734,13 @@ async function optimize(
         const attempts = report.attempts;
         Object.assign(report, info, { attempts });
         if (!exact)
-          report.detail = [info.detail, "Q" + (info.actualQuality ?? quality)]
+          report.detail = [
+            info.detail,
+            "Q" + (info.actualQuality ?? quality),
+            input.size < file.size
+              ? "Still image only · extra data removed"
+              : "",
+          ]
             .filter(Boolean)
             .join(" · ");
         else report.detail = "Lossless · scanlines verified";
@@ -768,7 +812,10 @@ self.onmessage = async ({ data }) => {
           (estimate) =>
             send(estimate ? { estimate } : { error: "Estimate unavailable" }),
         );
-      } else await picture(file, q, kind, limit, true, false, data.options);
+      } else {
+        const input = kind === "jpg" ? await primaryJPEG(file) : file;
+        await picture(input, q, kind, limit, true, false, data.options);
+      }
       return;
     }
     send(

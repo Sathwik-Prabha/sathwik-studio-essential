@@ -1110,6 +1110,9 @@ function App() {
                       Exact PNG keeps pixels and may retain personal data.
                     </div>
                   )}
+                  {jobs.some((j) => j.kind === "jpg") && (
+                    <div>JPEG exports contain the main still image only.</div>
+                  )}
                   {jobs.some((j) => j.kind === "pdf") && (
                     <div>
                       Check scan detail. PDF properties and comments can remain.

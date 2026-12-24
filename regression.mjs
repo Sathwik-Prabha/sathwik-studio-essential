@@ -47,6 +47,24 @@ try {
   await p.keyboard.press("Escape");
   assert.equal(await p.locator("dialog").isVisible(), false);
   await clear();
+  const jpeg = fs.readFileSync(files[0]);
+  await input([
+    buffer(
+      "camera-photo.jpg",
+      Buffer.concat([jpeg, Buffer.from("Auxiliary camera data")]),
+    ),
+    buffer("truncated.jpg", jpeg.subarray(0, jpeg.length - 2)),
+  ]);
+  await run();
+  await state("partial");
+  assert.match(await p.innerText(".job.done"), /Still image only/);
+  assert.match(await p.innerText(".job.error"), /Incomplete JPEG image/);
+  const [still] = await Promise.all([p.waitForEvent("download"), run()]);
+  assert.deepEqual(
+    fs.readFileSync(await still.path()),
+    fs.readFileSync(await d.path()),
+  );
+  await clear();
   await input("tests/fixtures/tiny.png");
   await run();
   await state("unchanged");
