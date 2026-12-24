@@ -4,7 +4,7 @@
   "description": "Local image and PDF compression with an offline edition",
   "scripts": {
     "test:hosted": "node duplicates-test.mjs && node phase3-boundaries.mjs && node terraces-test.mjs && node regression.mjs && node phase6-access.mjs && node release-test.mjs && node unchanged-test.mjs",
-    "test": "node offline-test.mjs",
+    "test": "node offline-test.mjs && node downloads-test.mjs",
     "verify:notices": "node verify-notices.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && node build-essential.mjs",

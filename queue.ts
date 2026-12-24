@@ -429,6 +429,7 @@ export function cancel(id?: number) {
   );
 }
 export function remove(id?: number) {
+  cancelPendingDownloads();
   if (id === undefined) cancelArchive();
   items.forEach((j) => {
     if (id === undefined || j.id === id) stop(j.id);
@@ -454,7 +455,59 @@ export function retry(id: number) {
   });
 }
 const downloads = new Map<string, number>();
+// Chromium can silently drop the eleventh rapid download across all controls.
+// Keep a fresh batch within its click when possible. Never retry a request
+// already sent to the browser, which may have saved it or denied permission.
+type Save = { file: Blob; name: string };
+const pending: { files: Save[]; batch: boolean }[] = [];
+let wake: number | undefined;
+let sent = 0;
+let lastSave = -Infinity;
+const quietMs = 1250;
+const burst = 10; // also the maximum queue size
+export const usePendingDownloads = () =>
+  useSyncExternalStore(
+    (fn) => {
+      events.add(fn);
+      return () => { events.delete(fn); };
+    },
+    () => pending.length > 0,
+  );
+function flushDownloads() {
+  clearTimeout(wake);
+  wake = undefined;
+  while (pending.length) {
+    const wait = lastSave + quietMs - performance.now();
+    if (wait <= 0) sent = 0;
+    const group = pending[0];
+    if (sent + group.files.length > burst) {
+      wake = window.setTimeout(flushDownloads, Math.ceil(wait));
+      break;
+    }
+    pending.shift();
+    for (const { file, name } of group.files) {
+      saveNow(file, name);
+      sent++;
+      lastSave = performance.now();
+    }
+  }
+  events.forEach((fn) => fn());
+}
+export function cancelPendingDownloads(batchOnly = false) {
+  if (!pending.length) return;
+  for (let i = pending.length - 1; i >= 0; i--)
+    if (!batchOnly || pending[i].batch) pending.splice(i, 1);
+  flushDownloads();
+}
+export function downloadGroup(files: Save[], batch = true) {
+  for (let i = 0; i < files.length; i += burst)
+    pending.push({ files: files.slice(i, i + burst), batch });
+  flushDownloads();
+}
 export function download(file: Blob, name: string) {
+  downloadGroup([{ file, name }], false);
+}
+function saveNow(file: Blob, name: string) {
   const link = document.createElement("a");
   link.download = name;
   link.href = URL.createObjectURL(file);
@@ -500,12 +553,13 @@ export function archive(files: File[], finish: (s: string) => void) {
     },
     ({ zip, error }) => {
       setZip("idle");
-      if (zip) download(zip, "Sathwik-compressed.zip");
+      if (zip) downloadGroup([{ file: zip, name: "Sathwik-compressed.zip" }]);
       finish(error || "");
     },
   );
 }
 export function dispose() {
+  cancelPendingDownloads();
   for (const cleanup of tasks.values()) cleanup();
   zipState = "idle";
   for (const [url, timer] of downloads) {

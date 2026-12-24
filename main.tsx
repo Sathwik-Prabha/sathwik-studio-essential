@@ -3,7 +3,7 @@ import { Editor } from "./Editor";
 import { defaults, description, target, type Options } from "./settings";
 import { configure } from "./queue";
 import { createRoot } from "react-dom/client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { MotionConfig, motion, animate } from "motion/react";
 import {
   ShieldCheck,
@@ -48,6 +48,9 @@ import {
   cancel,
   display,
   download,
+  downloadGroup,
+  cancelPendingDownloads,
+  usePendingDownloads,
   isImage,
   percent,
   remove,
@@ -223,6 +226,7 @@ function App() {
   const input = useRef<HTMLInputElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const jobs = useJobs(),
+    downloadsWaiting = usePendingDownloads(),
     ready = jobs.filter((j) => j.state === "ready"),
     running = jobs.some(busy),
     checking = comparing || jobs.some((j) => j.state === "detect"),
@@ -308,13 +312,13 @@ function App() {
     : finished;
   const selectedFiles = selection.map((j) => j.out ?? originalCopy(j));
   // Adding, removing or retrying files requires a fresh opt-in.
+  useLayoutEffect(() => () => cancelPendingDownloads(true), [batchKey]);
   useEffect(() => {
     includeBatch("");
   }, [batchKey]);
   function downloadAll() {
-    // Keep each request within the original click. The browser controls permission.
     const used = new Set<string>();
-    for (const file of selectedFiles) {
+    const files = selectedFiles.map((file) => {
       const dot = file.name.lastIndexOf(".");
       const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
       const ext = dot > 0 ? file.name.slice(dot) : "";
@@ -322,8 +326,9 @@ function App() {
       for (let n = 2; used.has(name.toLowerCase()); n++)
         name = stem + " (" + n + ")" + ext;
       used.add(name.toLowerCase());
-      download(file, name);
-    }
+      return { file, name };
+    });
+    downloadGroup(files);
   }
   function batch() {
     const batch = finished.map((j) => j.id + "." + j.attempt).join(",");
@@ -723,6 +728,7 @@ function App() {
                       checked={withOriginals}
                       disabled={zipping}
                       onChange={(e) => {
+                        cancelPendingDownloads(true);
                         includeBatch(e.target.checked ? batchKey : "");
                         setArchiveResult(null);
                       }}
@@ -781,7 +787,7 @@ function App() {
                 <div className="bulk-actions">
                   <button
                     className="separate-all"
-                    disabled={!selectedFiles.length}
+                    disabled={downloadsWaiting || !selectedFiles.length}
                     aria-describedby="download-help"
                     onClick={downloadAll}
                   >
@@ -790,7 +796,7 @@ function App() {
                   </button>
                   <button
                     className="zip-option"
-                    disabled={zipping || !selectedFiles.length}
+                    disabled={downloadsWaiting || zipping || !selectedFiles.length}
                     onClick={batch}
                   >
                     <FileArchive aria-hidden />
@@ -801,9 +807,10 @@ function App() {
                       : "Download ZIP"}
                   </button>
                 </div>
-                <p id="download-help">
-                  Download All saves separate files. If prompted, allow multiple
-                  downloads or save files individually above.
+                <p id="download-help" role="status">
+                  {downloadsWaiting
+                    ? "Waiting briefly before requesting more downloads…"
+                    : "Download All saves separate files. If prompted, allow multiple downloads or save files individually above."}
                 </p>
               </div>
             ) : (
@@ -1200,6 +1207,7 @@ function App() {
 const paper = new File([], "brief.pdf");
 const root = createRoot(document.getElementById("root")!);
 window.addEventListener("pagehide", (e) => {
+  cancelPendingDownloads();
   if (!e.persisted) root.unmount();
 });
 root.render(

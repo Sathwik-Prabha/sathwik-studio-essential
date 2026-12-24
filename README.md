@@ -18,6 +18,8 @@ Exact PNG keeps original dimensions. Image size estimates use a sample. Actual r
 
 [Phone layout](docs/mobile.png) · [Supported files and processing limits](docs/limits.md) · [Sample provenance](docs/assets.md) · [Security](SECURITY.md)
 
+After rapid downloads, Essential may briefly queue the next group so the browser can process it. Changing the original-file selection cancels pending batch requests. Already requested downloads remain under browser control.
+
 ## Run locally
 
 Use Node.js 24 and npm. From the repository root run
