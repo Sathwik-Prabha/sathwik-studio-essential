@@ -5,6 +5,7 @@ import {
   defaults,
   description,
   maximumPDF,
+  compactScanPDF,
   readablePDF,
   target,
   type Options,
@@ -749,6 +750,19 @@ function App() {
                           </button>
                           <button
                             onClick={() =>
+                              share({
+                                ...defaults,
+                                ...compactScanPDF,
+                                mode: "advanced",
+                                imageQ: q,
+                                max: limit ? 1920 : 0,
+                              })
+                            }
+                          >
+                            Compact PDF scans · 960 px
+                          </button>
+                          <button
+                            onClick={() =>
                               edit({
                                 initial: {
                                   ...defaults,
@@ -774,7 +788,9 @@ function App() {
                       <h3>
                         {target(shared)
                           ? byteCount(shared.bytes) + " bytes"
-                          : "Custom compression"}
+                          : shared.pdfScans
+                            ? "PDF scans · " + (shared.pdfMax ? shared.pdfMax + " px" : "original resolution")
+                            : "Custom compression"}
                       </h3>
                       <p>
                         {target(shared)

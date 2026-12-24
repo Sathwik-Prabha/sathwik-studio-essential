@@ -132,7 +132,9 @@ export function SizeGuide({ rows }: { rows: Rows }) {
     ? "≈ " + size(output)
     : pending
       ? "Estimating…"
-      : "Size unknown";
+      : rows.every((row) => row.j.kind === "pdf")
+        ? "Final size after compression"
+        : "Size unknown";
   const [spoken, speak] = useState("");
   useEffect(() => {
     if (pending || !total) {

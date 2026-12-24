@@ -3,6 +3,7 @@ import { useState } from "react";
 import {
   maximumPDF,
   readablePDF,
+  compactScanPDF,
   pngResizeConflict,
   type Options,
 } from "./settings";
@@ -356,10 +357,19 @@ export function Editor({
               </button>
               <button
                 type="button"
-                aria-pressed={!!o.pdfScans}
+                aria-pressed={!!o.pdfScans && o.pdfMax === readablePDF.pdfMax}
                 onClick={() => update(readablePDF)}
               >
                 Readable scans
+              </button>
+              <button
+                type="button"
+                aria-pressed={
+                  !!o.pdfScans && o.pdfMax === compactScanPDF.pdfMax
+                }
+                onClick={() => update(compactScanPDF)}
+              >
+                Compact scans · 960 px
               </button>
             </div>
           )}

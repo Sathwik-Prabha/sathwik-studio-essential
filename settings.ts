@@ -43,6 +43,7 @@ export const readablePDF = {
   pdfSubset: false,
   pdfScans: true,
 } as const;
+export const compactScanPDF = { ...readablePDF, pdfMax: 960 } as const;
 export function target(o: Options) {
   return o.mode === "target" ? o.bytes : 0;
 }

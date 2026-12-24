@@ -9,7 +9,15 @@ assert.ok(source, "Set PDF_SCAN_INPUT to an unsigned scanned PDF");
 const offline = process.env.PORTABLE === "1";
 const browser = await launch();
 try {
-  const page = await browser.newPage({ offline, reducedMotion: "reduce" });
+  const mobile = process.env.PDF_SCAN_MOBILE === "1";
+  const page = await browser.newPage({
+    offline,
+    reducedMotion: "reduce",
+    hasTouch: mobile,
+    viewport: mobile
+      ? { width: 326, height: 628 }
+      : { width: 1280, height: 900 },
+  });
   const issues = [];
   page.on("pageerror", (error) => issues.push(error.message));
   page.on("request", (r) => {
@@ -26,11 +34,33 @@ try {
   );
   const original = fs.readFileSync(source);
   await page.locator('input[type="file"]').setInputFiles(source);
-  await page.getByRole("button", { name: "Readable PDF scans" }).click();
-  const dialog = page.getByRole("dialog");
-  const cap = process.env.PDF_SCAN_CAP;
-  if (cap) await dialog.locator('select[name="pdfMax"]').selectOption(cap);
-  await dialog.getByRole("button", { name: "Apply settings" }).click();
+  const compact = process.env.PDF_SCAN_COMPACT === "1";
+  const cap = compact ? "960" : process.env.PDF_SCAN_CAP;
+  const sizeLabel = page
+    .locator("aside .sizePair strong")
+    .filter({ hasText: "Final size after compression" });
+  await sizeLabel.waitFor();
+  if (compact) {
+    const preset = page.getByRole("button", {
+      name: "Compact PDF scans · 960 px",
+      exact: true,
+    });
+    if (mobile) await preset.tap();
+    else await preset.press("Enter");
+    await page.getByRole("heading", { name: "PDF scans · 960 px" }).waitFor();
+    assert.equal(await page.locator("dialog[open]").count(), 0);
+    await sizeLabel.waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  } else {
+    await page.getByRole("button", { name: "Readable PDF scans" }).click();
+    const dialog = page.getByRole("dialog");
+    if (cap) await dialog.locator('select[name="pdfMax"]').selectOption(cap);
+    await dialog.getByRole("button", { name: "Apply settings" }).click();
+  }
   await page
     .getByRole("button", { name: "Compress files", exact: true })
     .click();
