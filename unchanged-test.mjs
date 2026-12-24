@@ -43,7 +43,7 @@ try {
   const title = await p.innerText(".receipt h2");
   console.log(title, await p.innerText(".receipt"));
   assert.equal(title, "1 compressed · 1 unchanged");
-  assert.match(await p.innerText(".same"), /Already optimized/);
+  assert.match(await p.innerText(".same"), /No meaningful size reduction/);
   assert.equal(await check.isChecked(), false);
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),

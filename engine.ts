@@ -19,6 +19,7 @@ import {
   PDFDict,
   PDFArray,
   PDFNumber,
+  PDFNull,
 } from "pdf-lib";
 import { Zip, ZipPassThrough, zlibSync } from "fflate";
 // Blob construction already snapshots its input. Avoid a second full buffer copy.
@@ -276,12 +277,25 @@ async function documentFile(
   let skippedByBudget = 0;
   const scanMode = o.mode === "advanced" && o.pdfScans;
   const pixelBudget = scanMode ? 500_000_000 : 120_000_000;
+  const unwrapBudget = { remaining: 64 * 1024 * 1024 };
   for (let i = 0; i < objects.length; i++) {
     const [ref, raw] = objects[i],
       s = raw as PDFRawStream,
       d = s.dict;
     const value = (key: string) => String(d.get(name(key)));
     const filter = d.lookup(name("Filter"));
+    const directJPEG =
+      String(filter) === "/DCTDecode" ||
+      (filter instanceof PDFArray &&
+        filter.size() === 1 &&
+        String(filter.lookup(0)) === "/DCTDecode");
+    const wrappedJPEG =
+      filter instanceof PDFArray &&
+      filter.size() === 2 &&
+      String(filter.lookup(0)) === "/FlateDecode" &&
+      String(filter.lookup(1)) === "/DCTDecode" &&
+      supportedWrappedJPEGParameters(d.lookup(name("DecodeParms")));
+    let jpeg = s.contents;
     if (String(d.lookup(name("Subtype"))) === "/Image") {
       const w = Number(String(d.lookup(name("Width")))),
         h = Number(String(d.lookup(name("Height"))));
@@ -293,14 +307,17 @@ async function documentFile(
         w * h > 24000000
       )
         fail("PDF image exceeds safe dimensions");
-      if (
-        String(filter) === "/DCTDecode" ||
-        (filter instanceof PDFArray &&
-          filter.size() === 1 &&
-          String(filter.lookup(0)) === "/DCTDecode")
-      ) {
+      if (wrappedJPEG) {
+        const unwrapped = await unwrapJPEG(s.contents, unwrapBudget);
+        if (!unwrapped) {
+          skippedByBudget++;
+          continue;
+        }
+        jpeg = unwrapped;
+      }
+      if (directJPEG || wrappedJPEG) {
         const header = await validateImageHeader(
-          new Blob([asBytes(s.contents.subarray(0, 1048576))]),
+          new Blob([asBytes(jpeg.subarray(0, 1048576))]),
           "jpg",
         );
         if (header.w !== w || header.h !== h)
@@ -310,19 +327,16 @@ async function documentFile(
     let bytes: Uint8Array | undefined;
     if (
       value("Subtype") === "/Image" &&
-      (value("Filter") === "/DCTDecode" ||
-        (filter instanceof PDFArray &&
-          filter.size() === 1 &&
-          String(filter.get(0)) === "/DCTDecode")) &&
+      (directJPEG || wrappedJPEG) &&
       value("ColorSpace") === "/DeviceRGB" &&
       value("BitsPerComponent") === "8" &&
       !d.has(name("Decode")) &&
       !d.has(name("Mask")) &&
       !d.has(name("SMask")) &&
       !d.has(name("SMaskInData")) &&
-      !d.has(name("DecodeParms")) &&
+      (wrappedJPEG || !d.has(name("DecodeParms"))) &&
       s.contents.length > 8000 &&
-      plainJPEG(s.contents) &&
+      plainJPEG(jpeg) &&
       Number(value("Width")) * Number(value("Height")) <= 16000000
     ) {
       try {
@@ -336,7 +350,7 @@ async function documentFile(
           continue;
         }
         if (scanMode) pixels += surface;
-        const blob = new Blob([asBytes(s.contents)], { type: "image/jpeg" });
+        const blob = new Blob([asBytes(jpeg)], { type: "image/jpeg" });
         const dimensions = await createImageBitmap(blob);
         const safe =
           dimensions.width === +value("Width") &&
@@ -350,6 +364,10 @@ async function documentFile(
             bytes = new Uint8Array(await out.arrayBuffer());
             d.set(name("Width"), PDFNumber.of(bmp.width));
             d.set(name("Height"), PDFNumber.of(bmp.height));
+            if (wrappedJPEG) {
+              d.set(name("Filter"), name("DCTDecode"));
+              d.delete(name("DecodeParms"));
+            }
             optimized++;
           } finally {
             bmp.close();
@@ -392,6 +410,66 @@ async function documentFile(
       ? " · " + skippedByBudget + " kept at processing limit"
       : "");
   return new Blob([asBytes(result)], { type: "application/pdf" });
+}
+// A null Flate entry means no predictor. Accept only the non-decoding Quality
+// hint for JPEG. Keep ColorTransform and other custom parameters untouched.
+function supportedWrappedJPEGParameters(parameters: unknown) {
+  if (parameters === undefined || parameters === PDFNull) return true;
+  if (
+    !(parameters instanceof PDFArray) ||
+    parameters.size() !== 2 ||
+    parameters.lookup(0) !== PDFNull
+  )
+    return false;
+  const dct = parameters.lookup(1);
+  if (dct === PDFNull) return true;
+  if (!(dct instanceof PDFDict)) return false;
+  const quality = dct.lookup(PDFName.of("Quality"));
+  return (
+    dct.entries().length === 0 ||
+    (dct.entries().length === 1 &&
+      quality instanceof PDFNumber &&
+      quality.asNumber() >= 0 &&
+      quality.asNumber() <= 100)
+  );
+}
+
+async function unwrapJPEG(input: Uint8Array, budget: { remaining: number }) {
+  if (!budget.remaining) return;
+  let offset = 0,
+    size = 0;
+  const chunks: Uint8Array[] = [];
+  const reader = new ReadableStream<BufferSource>({
+    pull(controller) {
+      if (offset >= input.length) return controller.close();
+      controller.enqueue(input.slice(offset, offset + 1024));
+      offset += 1024;
+    },
+  })
+    .pipeThrough(new DecompressionStream("deflate"))
+    .getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      budget.remaining -= Math.min(budget.remaining, value.length);
+      size += value.length;
+      if (size > 8 * 1024 * 1024 || !budget.remaining) return;
+      chunks.push(value);
+    }
+    const jpeg = new Uint8Array(size);
+    offset = 0;
+    for (const chunk of chunks) {
+      jpeg.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return jpeg;
+  } catch {
+    fail("Damaged wrapped JPEG in PDF. Keep the original.");
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
 }
 // Allow trailing NUL padding without accepting a thumbnail EOI inside EXIF.
 async function checkJPEGEnd(file: Blob) {

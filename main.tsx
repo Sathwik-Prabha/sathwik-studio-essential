@@ -543,7 +543,7 @@ function App() {
                         " compressed · " +
                         unchanged.length +
                         " unchanged"
-                      : "Already optimized at these settings"
+                      : "No meaningful size reduction"
                     : complete
                       ? "Compression complete"
                       : missed

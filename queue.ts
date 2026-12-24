@@ -422,7 +422,7 @@ function encode(j: Job) {
             ? j.file.size <= goal
               ? "Original within target · kept"
               : "Target missed · original kept"
-            : "Already optimized at these settings · original kept",
+            : "No meaningful size reduction · original kept",
           report: {
             attempts: report?.attempts,
             miss: !!goal && j.file.size > goal,
