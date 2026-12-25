@@ -323,6 +323,11 @@ function App() {
     const controller = sampleRequest ?? new AbortController();
     request.current = controller;
     compareFiles(true);
+    const timer = window.setTimeout(() => {
+      if (request.current !== controller || controller.signal.aborted) return;
+      controller.abort();
+      alert("File check timed out. Try selecting the files again.");
+    }, 30_000);
     try {
       const message = await add(files, controller.signal);
       if (!controller.signal.aborted) alert(message);
@@ -330,11 +335,19 @@ function App() {
       if (!controller.signal.aborted)
         alert("Could not compare files. Select them again.");
     } finally {
+      clearTimeout(timer);
       if (request.current === controller) {
         compareFiles(false);
         if (!sampleRequest) request.current = null;
       }
     }
+  }
+  function cancelSelection() {
+    request.current?.abort();
+    request.current = null;
+    compareFiles(false);
+    load(false);
+    alert("File selection canceled.");
   }
   async function samples() {
     request.current?.abort();
@@ -1060,10 +1073,17 @@ function App() {
                   ? zipState === "queued"
                     ? "ZIP queued"
                     : "Preparing ZIP…"
-                  : !jobs.length && !loading
+                  : !jobs.length && !loading && !checking
                     ? "Select files to compress"
                     : label}
               </button>
+            )}
+            {comparing && (
+              <div className="overview">
+                <button type="button" onClick={cancelSelection}>
+                  <X aria-hidden /> Cancel file check
+                </button>
+              </div>
             )}
           </aside>
         </div>

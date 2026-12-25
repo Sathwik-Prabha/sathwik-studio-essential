@@ -1,1 +1,1 @@
-{"compilerOptions":{"target":"ES2022","module":"ESNext","jsx":"react-jsx","moduleResolution":"bundler","strict":true,"skipLibCheck":true,"types":["vite/client"]},"include":["*.tsx","*.ts"]}
+{"compilerOptions":{"target":"ES2022","module":"ESNext","jsx":"react-jsx","moduleResolution":"bundler","strict":true,"skipLibCheck":true,"types":["vite/client"]},"files":["engine-source.d.ts"],"include":["*.tsx","*.ts"]}

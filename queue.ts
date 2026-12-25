@@ -243,16 +243,27 @@ function launch(
 async function identical(a: File, b: File, signal: AbortSignal) {
   if (a === b) return true;
   const chunk = 512 * 1024;
-  for (let offset = 0; offset < a.size; offset += chunk) {
-    signal.throwIfAborted();
-    const [left, right] = await Promise.all(
-      [a, b].map((file) => file.slice(offset, offset + chunk).arrayBuffer()),
-    );
-    const x = new Uint8Array(left),
-      y = new Uint8Array(right);
-    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+  signal.throwIfAborted();
+  let abortRead: () => void;
+  const aborted = new Promise<never>((_, reject) => {
+    abortRead = () => reject(signal.reason);
+    signal.addEventListener("abort", abortRead, { once: true });
+  });
+  try {
+    for (let offset = 0; offset < a.size; offset += chunk) {
+      const read = Promise.all(
+        [a, b].map((file) => file.slice(offset, offset + chunk).arrayBuffer()),
+      );
+      const [left, right] = await Promise.race([read, aborted]);
+      signal.throwIfAborted();
+      const x = new Uint8Array(left),
+        y = new Uint8Array(right);
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    }
+    return true;
+  } finally {
+    signal.removeEventListener("abort", abortRead!);
   }
-  return true;
 }
 
 export async function add(selection: File[], signal: AbortSignal) {

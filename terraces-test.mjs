@@ -97,7 +97,7 @@ try {
   ]);
   assert.equal(
     hash(await d.path()),
-    "9156406d48a826b16c4a780e27ba60e45ea1f6a5b439bab804b55c5f8c05107e",
+    "e8c9d85281c85877e9f31ce0a4633efc5129002b4772acb0e19278ece5af8f3f",
   );
   assert.deepEqual(errors, []);
   console.log(

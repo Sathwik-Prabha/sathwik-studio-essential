@@ -102,10 +102,53 @@ try {
     await p.evaluate(() => window.resumeRead());
     await p.waitForTimeout(250);
     assert.equal(await p.locator(".job").count(), 0);
+    for (const timeOut of [false, true]) {
+      await p.evaluate((timeOut) => {
+        const read = Blob.prototype.arrayBuffer;
+        const timer = window.setTimeout;
+        const pending = [];
+        Blob.prototype.arrayBuffer = function () {
+          if (this.size !== 524288) return read.call(this);
+          return new Promise((resolve) => {
+            pending.push(() => resolve(read.call(this)));
+            if (pending.length === 2) window.firstReadStalled = true;
+          });
+        };
+        if (timeOut)
+          window.setTimeout = (callback, ms, ...args) =>
+            timer(callback, ms === 30_000 ? 500 : ms, ...args);
+        window.finishStalledReads = () => {
+          Blob.prototype.arrayBuffer = read;
+          window.setTimeout = timer;
+          window.firstReadStalled = false;
+          for (const resolve of pending) resolve();
+        };
+      }, timeOut);
+      await input.setInputFiles([file("incoming.jpg", 1), file("copy.jpg", 1)]);
+      await p.waitForFunction(() => window.firstReadStalled);
+      const cancel = p.getByRole("button", { name: "Cancel file check" });
+      if (!timeOut) await cancel.click();
+      await p
+        .getByRole("alert")
+        .getByText(
+          timeOut
+            ? "File check timed out. Try selecting the files again."
+            : "File selection canceled.",
+        )
+        .waitFor();
+      assert.equal(await p.locator(".choose").isEnabled(), true);
+      await input.setInputFiles(files[0]);
+      await count(1);
+      await p.evaluate(() => window.finishStalledReads());
+      await p.waitForTimeout(100);
+      await count(1);
+      assert.match(await p.locator(".job strong").innerText(), /Alpine.jpg/);
+      await p.click(".clear");
+    }
     console.log(
       "PASS",
       p.url(),
-      "samples, picker, drop, renamed copies, distinct revisions, limits, remove, completed rows, clear during comparison",
+      "samples, picker, drop, duplicates, limits, clear, cancel and timeout during file checks, recovery from late reads",
     );
     await p.close();
   }
